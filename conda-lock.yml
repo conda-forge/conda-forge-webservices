@@ -257,12 +257,12 @@ package:
   dependencies:
     __glibc: '>=2.17,<3.0.a0'
     libgcc: '>=15'
-    libglib: '>=2.90.1,<3.0a0'
+    libglib: '>=2.90.2,<3.0a0'
     libzlib: '>=1.3.2,<2.0a0'
-  url: https://conda.anaconda.org/conda-forge/linux-64/atk-1.0-2.38.0-hc5c8e38_3.conda
+  url: https://conda.anaconda.org/conda-forge/linux-64/atk-1.0-2.38.0-hc5c8e38_5.conda
   hash:
-    md5: 0025e3fcf41f95f2d101a5314c203cd7
-    sha256: 0a46bb5d2b830bafbc087e03e6dcfbe2bb0ed5367f7eb0f2ac30d814c90eb273
+    md5: 0e52b7c043eab97962bd009c91fe33df
+    sha256: 96a3628f6529ec2218945240c1808ad9bddd1483b1ff63d8aeb761b0538c1cd5
   category: main
   optional: false
 - name: attrs
@@ -805,18 +805,18 @@ package:
   category: main
   optional: false
 - name: conda-forge-pinning
-  version: 2026.12.03.01.15.22
+  version: 2026.12.03.03.49.51
   manager: conda
   platform: linux-64
   dependencies: {}
-  url: https://conda.anaconda.org/conda-forge/noarch/conda-forge-pinning-2026.12.03.01.15.22-hd8ed1ab_1.conda
+  url: https://conda.anaconda.org/conda-forge/noarch/conda-forge-pinning-2026.12.03.03.49.51-hd8ed1ab_1.conda
   hash:
-    md5: 30900a9c8b477f87f8e75944c1e3bd71
-    sha256: ebd520067e4c2d99314932cd42e8d406a3728c60ac5b03bf1726734326df7914
+    md5: c74759c70f8b5678f5fb113c7c1099f8
+    sha256: 69c40ef7fd4bc4337e2751d31a5b5129ead17841abb6288b6138e40396b67bb1
   category: main
   optional: false
 - name: conda-forge-tick
-  version: 2026.11.151
+  version: 2026.12.7
   manager: conda
   platform: linux-64
   dependencies:
@@ -874,10 +874,10 @@ package:
     tqdm: ''
     wget: ''
     wurlitzer: ''
-  url: https://conda.anaconda.org/conda-forge/noarch/conda-forge-tick-2026.11.151-pyhc364b38_0.conda
+  url: https://conda.anaconda.org/conda-forge/noarch/conda-forge-tick-2026.12.7-pyhc364b38_0.conda
   hash:
-    md5: d285feecdeecd5c47a8a5083e5bed901
-    sha256: 8f854224c0ed8d42ee9c1f5c7ddec47350804459daa39114e01af70df5c6ef3d
+    md5: ce3543e28b7542f2d1c5141469d8a9bc
+    sha256: 9151cd38a11ab172304230a2cc231f9447ef5f1dc61d180224c04d3ec85d3ae2
   category: main
   optional: false
 - name: conda-index
@@ -1692,15 +1692,15 @@ package:
   dependencies:
     __glibc: '>=2.17,<3.0.a0'
     libgcc: '>=15'
-    libglib: '>=2.90.1,<3.0a0'
+    libglib: '>=2.90.2,<3.0a0'
     libjpeg-turbo: '>=3.2.1,<4.0a0'
     liblzma: '>=5.8.3,<6.0a0'
     libpng: '>=1.6.59,<1.7.0a0'
     libtiff: '>=4.7.2,<4.8.0a0'
-  url: https://conda.anaconda.org/conda-forge/linux-64/gdk-pixbuf-2.44.8-he37c42e_3.conda
+  url: https://conda.anaconda.org/conda-forge/linux-64/gdk-pixbuf-2.44.8-he37c42e_4.conda
   hash:
-    md5: 476ad541873315896213bc03e3bc8444
-    sha256: 294c8517c31d9eddd75f3ca6b892ed0c082c36bdbac64b4a8f9e484ff63306cc
+    md5: 7830ef3198bc92f547cde3a70b776fc9
+    sha256: aab954771c322e156de5dde28a253df590f80fdc4dab699358a3d07a565b5e1c
   category: main
   optional: false
 - name: git
@@ -4890,7 +4890,7 @@ package:
   category: main
   optional: false
 - name: regex
-  version: 2026.11.30
+  version: 2026.12.2
   manager: conda
   platform: linux-64
   dependencies:
@@ -4898,10 +4898,10 @@ package:
     libgcc: '>=15'
     python: ''
     python_abi: 3.12.*
-  url: https://conda.anaconda.org/conda-forge/linux-64/regex-2026.11.30-py312h1b36aeb_0.conda
+  url: https://conda.anaconda.org/conda-forge/linux-64/regex-2026.12.2-py312h1b36aeb_0.conda
   hash:
-    md5: 1f674a669aa4bd1b706fe123fbae0a64
-    sha256: 41ec24b2425de410a556a95a592eee080a2e6715f4dbefa380b54ad7d700a230
+    md5: 877e576ec8a0e120a592aa959818c37f
+    sha256: 5f79580cddd39be1e90fec5a80c6ae4a2a5beab44696ff5d6930ef89fff2db45
   category: main
   optional: false
 - name: reproc
