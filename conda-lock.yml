@@ -756,7 +756,7 @@ package:
   category: main
   optional: false
 - name: conda-forge-feedstock-ops
-  version: 0.21.0
+  version: 0.21.1
   manager: conda
   platform: linux-64
   dependencies:
@@ -781,10 +781,10 @@ package:
     ruamel.yaml.jinja2: ''
     wurlitzer: ''
     zstandard: ''
-  url: https://conda.anaconda.org/conda-forge/noarch/conda-forge-feedstock-ops-0.21.0-pyh5ded981_1.conda
+  url: https://conda.anaconda.org/conda-forge/noarch/conda-forge-feedstock-ops-0.21.1-pyh5ded981_0.conda
   hash:
-    md5: f325791de1842a9a1af774f7e163aca9
-    sha256: 3eca7f427cbac31e225eacd5afa2cf70e027e848ff0306bb58a6784b706165a4
+    md5: 4cb95b7f906a419106554c142f3e802c
+    sha256: c294f697ff73e9c826cdb70bd6a4e068c22767cd90037e5e529ba64db21f43fa
   category: main
   optional: false
 - name: conda-forge-metadata
@@ -806,14 +806,14 @@ package:
   category: main
   optional: false
 - name: conda-forge-pinning
-  version: 2026.12.09.09.55.29
+  version: 2026.12.10.04.38.51
   manager: conda
   platform: linux-64
   dependencies: {}
-  url: https://conda.anaconda.org/conda-forge/noarch/conda-forge-pinning-2026.12.09.09.55.29-hd8ed1ab_1.conda
+  url: https://conda.anaconda.org/conda-forge/noarch/conda-forge-pinning-2026.12.10.04.38.51-hd8ed1ab_1.conda
   hash:
-    md5: 12fa790f0a41eabf9354c754ada9e3b5
-    sha256: 06c2578d9c4bc97d7343d9c0fc67eaede38c9f117c0f2d7a76bedd04dffcce1a
+    md5: d2fe19bdb59bb671f161b3072cd80895
+    sha256: 81848cf929d4886c799d4413fdbba4bd77551cc4086a6a926e795e8c14546fcb
   category: main
   optional: false
 - name: conda-forge-tick
@@ -1526,15 +1526,15 @@ package:
   category: main
   optional: false
 - name: filelock
-  version: 4.4.1
+  version: 4.4.2
   manager: conda
   platform: linux-64
   dependencies:
     python: '>=3.11'
-  url: https://conda.anaconda.org/conda-forge/noarch/filelock-4.4.1-pyh5ded981_0.conda
+  url: https://conda.anaconda.org/conda-forge/noarch/filelock-4.4.2-pyh5ded981_0.conda
   hash:
-    md5: 76439e5fafd07a4d143126c96b86c87a
-    sha256: 3c9848175e322f1fc38073688ece8808cb7aef2f44be6c3842a5718655c6f7b2
+    md5: 709ae6577b54265ac4fe09030697c708
+    sha256: 0d38f564f90d56de7d862a4a0f04d516fa8296b283df2e094f56a3077fcdb040
   category: main
   optional: false
 - name: flaky
@@ -4197,15 +4197,15 @@ package:
   category: main
   optional: false
 - name: platformdirs
-  version: 4.14.9
+  version: 4.14.10
   manager: conda
   platform: linux-64
   dependencies:
     python: '>=3.11'
-  url: https://conda.anaconda.org/conda-forge/noarch/platformdirs-4.14.9-pyh5ded981_0.conda
+  url: https://conda.anaconda.org/conda-forge/noarch/platformdirs-4.14.10-pyh5ded981_0.conda
   hash:
-    md5: 02c8eaacc4b8ef10b77c4bf83c962946
-    sha256: c04f5c187792aa53078db9be31fa033835c1a5b79280f461007548d8424d741a
+    md5: b8012307ec769bf10a186700717ffcc7
+    sha256: 916d3612f71cef3b40ae0892c8c7c56188e404905e94cc61a36bd20cb43d6946
   category: main
   optional: false
 - name: pluggy
@@ -5858,14 +5858,14 @@ package:
   platform: linux-64
   dependencies:
     __glibc: '>=2.17,<3.0.a0'
-    libgcc: '>=13'
-    xorg-libx11: '>=1.8.10,<2.0a0'
-    xorg-libxext: '>=1.3.6,<2.0a0'
-    xorg-libxfixes: '>=6.0.1,<7.0a0'
-  url: https://conda.anaconda.org/conda-forge/linux-64/xorg-libxdamage-1.1.6-hb9d3cd8_0.conda
+    libgcc: '>=15'
+    xorg-libx11: '>=1.8.14,<2.0a0'
+    xorg-libxext: '>=1.3.7,<2.0a0'
+    xorg-libxfixes: '>=6.0.2,<7.0a0'
+  url: https://conda.anaconda.org/conda-forge/linux-64/xorg-libxdamage-1.1.6-h7cc23a3_1.conda
   hash:
-    md5: b5fcc7172d22516e1f965490e65e33a4
-    sha256: 43b9772fd6582bf401846642c4635c47a9b0e36ca08116b3ec3df36ab96e0ec0
+    md5: 36df9d4da2b331910d1eea127e9e041a
+    sha256: 955a73a3ce9e0b13d354c0e4d0786123466fb37b99e9f5793482413fb4fefa5a
   category: main
   optional: false
 - name: xorg-libxdmcp
