@@ -52,7 +52,6 @@ from conda_forge_webservices.feedstock_outputs import (
     stage_dist_to_post_staging_and_possibly_copy_to_prod,
     STAGING_LABEL,
 )
-from conda_forge_webservices.prefix_dev import copy_to_prefix_dev
 from conda_forge_webservices.utils import (
     ALLOWED_CMD_NON_FEEDSTOCKS,
     log_title_and_message_at_level,
