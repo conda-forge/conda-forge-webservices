@@ -255,7 +255,7 @@ PREFIX_DEV_URL = "https://prefix.dev"
 
 
 def _prefix_dev_enabled():
-    return bool(
+    return False and bool(
         os.environ.get("PREFIX_DEV_TOKEN") and os.environ.get("PREFIX_DEV_CHANNEL")
     )
 
