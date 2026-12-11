@@ -937,10 +937,11 @@ def _do_copy(
     # Also copy the packages to prefix.dev, in the background so that it never
     # affects the copy to conda-forge. prefix.dev channels have no labels and
     # pin packages by SHA-256.
-    if dest_label == "main" and hash_type == "sha256":
-        _run_in_background(
-            copy_to_prefix_dev, {o: outputs[o] for o in outputs if copied[o]}
-        )
+    # Turned this off due to load on anaconda.org - MRB 2026-12-11
+    # if dest_label == "main" and hash_type == "sha256":
+    #     _run_in_background(
+    #         copy_to_prefix_dev, {o: outputs[o] for o in outputs if copied[o]}
+    #     )
 
     # copied, errors = _comment_on_core_notes_if_bad_copy(
     #     copied, errors, outputs, dest_label, hash_type
