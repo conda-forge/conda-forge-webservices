@@ -13,7 +13,7 @@
 version: 1
 metadata:
   content_hash:
-    linux-64: ac8bde3166c8a84bacfa412f7aac903f806b77acefb8dbbd602fa50397eccda3
+    linux-64: 39dbdf1d9525407c9e3b27119ae622c383b920441d1730d50867b73c4ac805aa
   channels:
   - url: conda-forge
     used_env_vars: []
@@ -816,7 +816,7 @@ package:
   category: main
   optional: false
 - name: conda-forge-tick
-  version: 2026.12.49
+  version: 2026.12.69
   manager: conda
   platform: linux-64
   dependencies:
@@ -827,7 +827,7 @@ package:
     click: ''
     conda: '>=26'
     conda-build: '>=26'
-    conda-forge-feedstock-ops: '>=0.21.0'
+    conda-forge-feedstock-ops: '>=0.22.0'
     conda-forge-metadata: '>=2026.9.5'
     conda-forge-pinning: ''
     conda-libmamba-solver: ''
@@ -848,7 +848,6 @@ package:
     mamba: '>=0.23'
     msgpack-python: ''
     networkx: '>=2.8.6'
-    orjson: ''
     packaging: ''
     psutil: ''
     py-rattler: '>=0.28.0,<0.29.0a0'
@@ -858,6 +857,7 @@ package:
     pygithub: ''
     pymongo: ''
     pynamodb: ''
+    pysimdjson: ''
     python: ''
     python-dateutil: ''
     python-graphviz: ''
@@ -874,10 +874,10 @@ package:
     tqdm: ''
     wget: ''
     wurlitzer: ''
-  url: https://conda.anaconda.org/conda-forge/noarch/conda-forge-tick-2026.12.49-pyhc364b38_1.conda
+  url: https://conda.anaconda.org/conda-forge/noarch/conda-forge-tick-2026.12.69-pyhc364b38_0.conda
   hash:
-    md5: 7b2dba157718292766e366b8367e752b
-    sha256: 09e486570937a4b3eb9b222e3c55210f51dd2991694a91483d3111e469319a56
+    md5: 409c560708ce5e67d52f57771da8e367
+    sha256: bcdb6fc3fe846abfbc6258d75de78bbc5273ee09984199d2397e1bf9a45e1381
   category: main
   optional: false
 - name: conda-index
@@ -3683,21 +3683,6 @@ package:
     sha256: acf8a880ed5bedb00631aa8c3949eb8dde65f421ae37be32e1d83943aa2b70ab
   category: main
   optional: false
-- name: meteorjson
-  version: 3.13.0
-  manager: conda
-  platform: linux-64
-  dependencies:
-    __glibc: '>=2.17,<3.0.a0'
-    libgcc: '>=15'
-    python: ''
-    python_abi: 3.12.*
-  url: https://conda.anaconda.org/conda-forge/linux-64/meteorjson-3.13.0-py312he35bb96_1.conda
-  hash:
-    md5: b7cfd86ab5e528447467aa17199438c9
-    sha256: 875eb0ee2741dc34755f1f93447505db20c1e1cf61757c4f6f42ec9c0cecf45e
-  category: main
-  optional: false
 - name: mock
   version: 5.2.0
   manager: conda
@@ -3994,20 +3979,6 @@ package:
   hash:
     md5: 53d784dae86af82580c3107b31805d48
     sha256: 3d2f3ebb3f9c3425a2ec5b0932ad50cb68ef1cc3d5c798d05a4fcdabb0273662
-  category: main
-  optional: false
-- name: orjson
-  version: 3.13.0
-  manager: conda
-  platform: linux-64
-  dependencies:
-    meteorjson: ==3.13.0
-    python: ''
-    python_abi: 3.12.*
-  url: https://conda.anaconda.org/conda-forge/linux-64/orjson-3.13.0-py312hd6c9eba_1.conda
-  hash:
-    md5: 8fc70e53216da4db928ddb27f20e5ac1
-    sha256: 838d010d0ae7baf11f943ec13e821d8df3ae1b2121e1998e1373cba866643788
   category: main
   optional: false
 - name: packaging
