@@ -805,14 +805,14 @@ package:
   category: main
   optional: false
 - name: conda-forge-pinning
-  version: 2026.12.14.03.27.09
+  version: 2026.12.15.06.23.59
   manager: conda
   platform: linux-64
   dependencies: {}
-  url: https://conda.anaconda.org/conda-forge/noarch/conda-forge-pinning-2026.12.14.03.27.09-hd8ed1ab_1.conda
+  url: https://conda.anaconda.org/conda-forge/noarch/conda-forge-pinning-2026.12.15.06.23.59-hd8ed1ab_1.conda
   hash:
-    md5: f4a84e6a8bde3076db135786e98d1f5a
-    sha256: 967d2ffe4a1742bc960e9b104faff12b0b59c3fbf52f23f4d7b228b2e147201f
+    md5: 4d1184b125b9fb3fcde067f7661061e9
+    sha256: 3aa4c098151f75f6cefc1d9f129023a5ea6d58c54041c43ce8bd972131303de9
   category: main
   optional: false
 - name: conda-forge-tick
@@ -4116,7 +4116,7 @@ package:
   category: main
   optional: false
 - name: pixi
-  version: 0.86.0
+  version: 0.87.0
   manager: conda
   platform: linux-64
   dependencies:
@@ -4124,10 +4124,10 @@ package:
     libgcc: '>=15'
     libstdcxx: '>=15'
     openssl: '>=3.5.10,<4.0a0'
-  url: https://conda.anaconda.org/conda-forge/linux-64/pixi-0.86.0-hb5a6893_0.conda
+  url: https://conda.anaconda.org/conda-forge/linux-64/pixi-0.87.0-hb5a6893_0.conda
   hash:
-    md5: 8d05a8145d6d149c5c80b022d660a9c0
-    sha256: 8894097a7c505893d3e961c023cebdbd9a18db81d01977a3ff2b3159c659b66a
+    md5: 37864f733465434ebfc1f714451c7b1c
+    sha256: 32530ae7847a3d4c11154f6a14f60c6af2774464c978acf3684dbdfce58ed581
   category: main
   optional: false
 - name: pixman
@@ -5611,15 +5611,15 @@ package:
   category: main
   optional: false
 - name: urllib3
-  version: 2.8.0
+  version: 2.8.1
   manager: conda
   platform: linux-64
   dependencies:
     python: '>=3.11'
-  url: https://conda.anaconda.org/conda-forge/noarch/urllib3-2.8.0-pyh5ded981_1.conda
+  url: https://conda.anaconda.org/conda-forge/noarch/urllib3-2.8.1-pyh5ded981_0.conda
   hash:
-    md5: 8ce0b6bfc873bf2c25b083dd5ee29489
-    sha256: f892d267de12e031d887b90ea44718358f3558c052dfbac45b10b6cd4cee6705
+    md5: 306e1bc328d8402ae7035cf4c8c2e0c3
+    sha256: 1bafaa90ef96a9864efec4c4b6ff88c03f2215c62788f58e8aa7cf3ea8732d54
   category: main
   optional: false
 - name: vcs_versioning
