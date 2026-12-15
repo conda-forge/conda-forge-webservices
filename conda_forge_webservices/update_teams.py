@@ -159,6 +159,10 @@ def update_team(org_name, repo_name, commit=None):
         return
 
     team_name = repo_name.rsplit("-feedstock", 1)[0].lower()
+    # Teams that are not managed by a feedstock: never touch them, even if a
+    # feedstock with a matching name shows up. Maintenance teams (`*-packagers`)
+    # are NOT listed here on purpose: their placeholder feedstocks
+    # (`<scope>-packagers-feedstock`) manage their members like any other feedstock.
     if team_name in [
         "all-members",
         "arm-arch",
@@ -171,7 +175,6 @@ def update_team(org_name, repo_name, commit=None):
         "core",
         "emeritus-core",
         "miniforge",
-        "perl-packagers",
         "staged-recipes",
         "systems",
         "test-team-team",
