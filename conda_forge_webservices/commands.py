@@ -25,6 +25,7 @@ from .linting import (
 from .update_teams import update_team
 from .utils import (
     ALLOWED_CMD_NON_FEEDSTOCKS,
+    is_maintenance_team_feedstock,
     with_action_url,
     _test_and_raise_besides_file_not_exists,
 )
@@ -58,6 +59,14 @@ UPDATE_VERSION = re.compile(
     pre + r"(please )?update (the )?version",
     re.I,
 )
+
+# The only commands available on the placeholder feedstocks of maintenance teams
+# (`<scope>-packagers-feedstock`), which never build anything: those that manage the
+# team, ping a team and lint. Anything else, including commands added in the future,
+# is refused there unless it is added to these lists.
+MAINTENANCE_TEAM_PR_COMMANDS = [PING_TEAM, LINT_MSG]
+MAINTENANCE_TEAM_ISSUE_COMMANDS = [UPDATE_TEAM_MSG, ADD_USER, REMOVE_USER]
+
 BOT_ACTORS = [
     "conda-forge-admin",
     "conda-forge-bot",
@@ -214,14 +223,7 @@ def pr_comment(org_name, repo_name, issue_num, comment, comment_id=None, actor=N
     )
 
 
-def reply_no_command(
-    org_name,
-    repo_name,
-    issue_num,
-    comment_id,
-    review_id,
-    kind="pull",
-):
+def _link_to_request(org_name, repo_name, issue_num, comment_id, review_id, kind):
     if comment_id == -1:
         request = (
             f"[request](https://github.com/{org_name}/{repo_name}/{kind}/{issue_num}#)"
@@ -233,21 +235,80 @@ def reply_no_command(
         request = f"[request](https://github.com/{org_name}/{repo_name}/{kind}/{issue_num}#discussion_r{review_id})"
     else:
         request = "request"
-    no_command_message = textwrap.dedent(f"""
-        Hi! This is the friendly automated conda-forge-webservice.
+    return request
 
-        I couldn't find any valid commands in the {request}. Please see [Admin web services](https://conda-forge.org/docs/maintainer/infrastructure/#admin-web-services) for the list of valid commands.
-        """)  # ruff: ignore[line-too-long]
+
+def _reply_to_request(
+    org_name, repo_name, issue_num, comment_id, review_id, kind, message
+):
     gh = get_gh_client()
     repo = gh.get_repo(f"{org_name}/{repo_name}")
     if comment_id is not None or review_id is not None:
         add_reaction("confused", repo, issue_num, comment_id, review_id)
     if review_id is not None:
         pull = repo.get_pull(int(issue_num))
-        pull.create_review_comment_reply(review_id, no_command_message)
+        pull.create_review_comment_reply(review_id, message)
     else:
         issue = repo.get_issue(int(issue_num))
-        issue.create_comment(no_command_message)
+        issue.create_comment(message)
+
+
+def reply_no_command(
+    org_name,
+    repo_name,
+    issue_num,
+    comment_id,
+    review_id,
+    kind="pull",
+):
+    request = _link_to_request(
+        org_name, repo_name, issue_num, comment_id, review_id, kind
+    )
+    no_command_message = textwrap.dedent(f"""
+        Hi! This is the friendly automated conda-forge-webservice.
+
+        I couldn't find any valid commands in the {request}. Please see [Admin web services](https://conda-forge.org/docs/maintainer/infrastructure/#admin-web-services) for the list of valid commands.
+        """)  # ruff: ignore[line-too-long]
+    _reply_to_request(
+        org_name, repo_name, issue_num, comment_id, review_id, kind, no_command_message
+    )
+
+
+def reply_maintenance_team_feedstock(
+    org_name,
+    repo_name,
+    issue_num,
+    comment_id,
+    review_id,
+    kind="pull",
+):
+    request = _link_to_request(
+        org_name, repo_name, issue_num, comment_id, review_id, kind
+    )
+    team = repo_name[: -len("-feedstock")]
+    # Do not write the command prefix here, or this comment could trigger commands.
+    message = textwrap.dedent(f"""
+        Hi! This is the friendly automated conda-forge-webservice.
+
+        I ignored the {request}: this feedstock only manages the members of the `conda-forge/{team}` maintenance team and never builds anything, so only a few commands are available here.
+
+        In issues, you can use `add user`, `remove user` and `update team`; in pull requests, `ping team` and `lint`. Requests that include any other command are ignored as a whole. See [Maintenance teams](https://conda-forge.org/docs/maintainer/maintenance_teams/) for more details.
+        """)  # ruff: ignore[line-too-long]
+    _reply_to_request(
+        org_name, repo_name, issue_num, comment_id, review_id, kind, message
+    )
+
+
+def _only_allowed_commands(text, allowed_commands):
+    """Whether every command in text is one of allowed_commands.
+
+    Each command starts with its own command prefix (e.g. ``@conda-forge-admin,``),
+    so every occurrence of the prefix must start one of the allowed commands.
+    """
+    return all(
+        any(command.match(text, prefix.start()) for command in allowed_commands)
+        for prefix in COMMAND_PREFIX.finditer(text)
+    )
 
 
 def pr_detailed_comment(
@@ -275,6 +336,15 @@ def pr_detailed_comment(
 
     is_allowed_cmd = repo_name in ALLOWED_CMD_NON_FEEDSTOCKS
     if not (repo_name.endswith("-feedstock") or is_allowed_cmd):
+        return
+
+    if is_maintenance_team_feedstock(repo_name) and not _only_allowed_commands(
+        comment, MAINTENANCE_TEAM_PR_COMMANDS
+    ):
+        if actor not in BOT_ACTORS:
+            reply_maintenance_team_feedstock(
+                org_name, repo_name, pr_num, comment_id, review_id
+            )
         return
 
     command_found = False
@@ -497,6 +567,17 @@ def issue_comment(
     text = comment + title
 
     if not COMMAND_PREFIX.search(text):
+        return
+
+    # title and comment are checked separately, as some commands match up to the end
+    if is_maintenance_team_feedstock(repo_name) and not (
+        _only_allowed_commands(title, MAINTENANCE_TEAM_ISSUE_COMMANDS)
+        and _only_allowed_commands(comment, MAINTENANCE_TEAM_ISSUE_COMMANDS)
+    ):
+        if actor not in BOT_ACTORS:
+            reply_maintenance_team_feedstock(
+                org_name, repo_name, issue_num, comment_id, None, kind="issues"
+            )
         return
 
     issue_commands = [

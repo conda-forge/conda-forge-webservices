@@ -847,3 +847,175 @@ def test_a_command_asks_for_the_newest_version(
     issue_comment(title="hi", comment="@conda-forge-admin, please update version")
 
     assert update_version.call_args.args[2] is None
+
+
+@pytest.mark.parametrize(
+    "msg",
+    [
+        "@conda-forge-admin, please rerender",
+        "@conda-forge-admin, please restart ci",
+        "@conda-forge-admin, please add noarch python",
+        "@conda-forge-admin, please convert to v1",
+        "@conda-forge-admin, please rerun bot",
+        # commands that don't exist (yet) are refused too
+        "@conda-forge-admin, please do something new",
+        "@conda-forge-admin hi",
+        # an allowed command doesn't make the others pass
+        "@conda-forge-admin, please ping team\n@conda-forge-admin, please rerender",
+        "@conda-forge-admin, please rerender\n@conda-forge-admin, please ping team",
+    ],
+)
+@mock.patch("conda_forge_webservices.commands.get_app_token_for_webservices_only")
+@mock.patch("conda_forge_webservices.commands.restart_pull_request_ci")
+@mock.patch("conda_forge_webservices.commands.add_bot_rerun_label")
+@mock.patch("conda_forge_webservices.commands.rerender")
+@mock.patch("conda_forge_webservices.commands.convert_v1")
+@mock.patch("conda_forge_webservices.commands.make_noarch")
+@mock.patch("conda_forge_webservices.commands.get_gh_client")
+@mock.patch("conda_forge_webservices.commands.Repo")
+def test_pr_commands_blocked_on_maintenance_team_feedstocks(
+    repo,
+    gh,
+    make_noarch,
+    convert_v1,
+    rerender,
+    add_bot_rerun_label,
+    restart_pull_request_ci,
+    get_app_token_for_webservices_only,
+    msg,
+):
+    pr_detailed_comment(msg, repo_name="perl-packagers-feedstock", comment_id=10)
+
+    for command in (
+        make_noarch,
+        convert_v1,
+        rerender,
+        add_bot_rerun_label,
+        restart_pull_request_ci,
+    ):
+        command.assert_not_called()
+    issue = gh.return_value.get_repo.return_value.get_issue.return_value
+    (message,) = [call[1][0] for call in issue.create_comment.mock_calls]
+    assert "conda-forge/perl-packagers" in message
+    assert "@conda-forge-admin" not in message
+
+
+@mock.patch("conda_forge_webservices.commands.get_gh_client")
+def test_pr_ping_team_allowed_on_maintenance_team_feedstocks(gh):
+    pr_detailed_comment(
+        "@conda-forge-admin, please ping team", repo_name="perl-packagers-feedstock"
+    )
+
+    pull = gh.return_value.get_repo.return_value.get_pull.return_value
+    (message,) = [call[1][0] for call in pull.create_issue_comment.mock_calls]
+    assert "@conda-forge/perl-packagers" in message
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "@conda-forge-admin, please rerender",
+        "@conda-forge-admin, please update version",
+        "@conda-forge-admin, please add bot automerge",
+        "@conda-forge-admin, please remove bot automerge",
+        "@conda-forge-admin, please add noarch python",
+        "@conda-forge-admin, please convert to v1",
+        "@conda-forge-admin, please do something new",
+    ],
+)
+@mock.patch("conda_forge_webservices.commands.admin_feedstock_branch")
+@mock.patch("conda_forge_webservices.commands.github.Github")
+@mock.patch("conda_forge_webservices.commands.get_gh_client")
+def test_issue_commands_blocked_on_maintenance_team_feedstocks(
+    gh_app, gh, admin_feedstock_branch, title, set_dummy_gh_token
+):
+    issue_comment(title=title, comment="", repo_name="perl-packagers-feedstock")
+
+    admin_feedstock_branch.assert_not_called()
+    issue = gh_app.return_value.get_repo.return_value.get_issue.return_value
+    (message,) = [call[1][0] for call in issue.create_comment.mock_calls]
+    assert "conda-forge/perl-packagers" in message
+    assert "@conda-forge-admin" not in message
+
+
+@mock.patch("conda_forge_webservices.commands.update_team")
+@mock.patch("conda_forge_webservices.commands.admin_feedstock_branch")
+@mock.patch("conda_forge_webservices.commands.github.Github")
+@mock.patch("conda_forge_webservices.commands.get_gh_client")
+def test_issue_mixed_commands_blocked_on_maintenance_team_feedstocks(
+    gh_app, gh, admin_feedstock_branch, update_team, set_dummy_gh_token
+):
+    # the title is allowed, but the comment asks for something else
+    issue_comment(
+        title="@conda-forge-admin, please update team",
+        comment="@conda-forge-admin, please rerender",
+        repo_name="perl-packagers-feedstock",
+    )
+
+    update_team.assert_not_called()
+    admin_feedstock_branch.assert_not_called()
+
+
+@mock.patch("conda_forge_webservices.commands.get_app_token_for_webservices_only")
+@mock.patch("conda_forge_webservices.commands.relint")
+@mock.patch("conda_forge_webservices.commands.get_gh_client")
+@mock.patch("conda_forge_webservices.commands.Repo")
+def test_pr_lint_allowed_on_maintenance_team_feedstocks(
+    repo, gh, relint, get_app_token_for_webservices_only
+):
+    pr_detailed_comment(
+        "@conda-forge-linter, please lint", repo_name="perl-packagers-feedstock"
+    )
+
+    relint.assert_called()
+
+
+@mock.patch("conda_forge_webservices.commands.get_app_token_for_webservices_only")
+@mock.patch("conda_forge_webservices.commands.make_rerender_dummy_commit")
+@mock.patch("conda_forge_webservices.commands.add_user")
+@mock.patch("conda_forge_webservices.commands.update_team")
+@mock.patch("conda_forge_webservices.commands.github.Github")
+@mock.patch("conda_forge_webservices.commands.get_gh_client")
+@mock.patch("conda_forge_webservices.commands.Repo")
+def test_issue_team_commands_allowed_on_maintenance_team_feedstocks(
+    git_repo,
+    gh_app,
+    gh,
+    update_team,
+    add_user,
+    rerender_dummy_commit,
+    get_app_token_for_webservices_only,
+    set_dummy_gh_token,
+):
+    gh.return_value.get_repo.return_value.default_branch = "main"
+    add_user.return_value = True
+
+    issue_comment(
+        title="@conda-forge-admin, please add user @some-user",
+        comment="",
+        repo_name="perl-packagers-feedstock",
+    )
+    add_user.assert_called()
+
+    issue_comment(
+        title="@conda-forge-admin, please update team",
+        comment="",
+        repo_name="perl-packagers-feedstock",
+    )
+    update_team.assert_called_with("conda-forge", "perl-packagers-feedstock")
+
+
+@pytest.mark.parametrize(
+    "repo_name, expected",
+    [
+        ("perl-packagers-feedstock", True),
+        ("Perl-Packagers-feedstock", True),
+        ("perl-feedstock", False),
+        ("packagers-feedstock", False),
+        ("perl-packagers", False),
+    ],
+)
+def test_is_maintenance_team_feedstock(repo_name, expected):
+    from conda_forge_webservices.utils import is_maintenance_team_feedstock
+
+    assert is_maintenance_team_feedstock(repo_name) is expected
