@@ -58,6 +58,14 @@ UPDATE_VERSION = re.compile(
     pre + r"(please )?update (the )?version",
     re.I,
 )
+BOT_ACTORS = [
+    "conda-forge-admin",
+    "conda-forge-bot",
+    "ghost",
+    "conda-forge-webservices",
+    "conda-forge-webservices[bot]",
+    "conda-forge-webservices [bot]",
+]
 
 
 def _get_yaml_parser(typ="rt"):
@@ -345,14 +353,7 @@ def pr_detailed_comment(
     # below here we only allow staged recipes + feedstocks
     is_staged_recipes = repo_name == "staged-recipes"
     if not (repo_name.endswith("-feedstock") or is_staged_recipes):
-        if (not command_found) and actor not in [
-            "conda-forge-admin",
-            "conda-forge-bot",
-            "ghost",
-            "conda-forge-webservices",
-            "conda-forge-webservices[bot]",
-            "conda-forge-webservices [bot]",
-        ]:
+        if (not command_found) and actor not in BOT_ACTORS:
             reply_no_command(org_name, repo_name, pr_num, comment_id, review_id)
         return
 
@@ -361,14 +362,7 @@ def pr_detailed_comment(
         pr_commands += [ADD_NOARCH_MSG, RERENDER_MSG, CONVERT_V1_MSG]
 
     if not any(command.search(comment) for command in pr_commands):
-        if (not command_found) and actor not in [
-            "conda-forge-admin",
-            "conda-forge-bot",
-            "ghost",
-            "conda-forge-webservices",
-            "conda-forge-webservices[bot]",
-            "conda-forge-webservices [bot]",
-        ]:
+        if (not command_found) and actor not in BOT_ACTORS:
             reply_no_command(org_name, repo_name, pr_num, comment_id, review_id)
         return
 
@@ -527,14 +521,9 @@ def issue_comment(
         UPDATE_VERSION,
     ]
 
-    if (not any(command.search(text) for command in issue_commands)) and actor not in [
-        "conda-forge-admin",
-        "conda-forge-bot",
-        "ghost",
-        "conda-forge-webservices",
-        "conda-forge-webservices[bot]",
-        "conda-forge-webservices [bot]",
-    ]:
+    if (
+        not any(command.search(text) for command in issue_commands)
+    ) and actor not in BOT_ACTORS:
         reply_no_command(
             org_name, repo_name, issue_num, comment_id, None, kind="issues"
         )
