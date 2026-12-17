@@ -32,6 +32,15 @@ jobs:
           fetch-depth: 0
           ref: ${{ github.ref }}
 
+      # before setup so that the failure step below always has a token
+      - name: generate token
+        id: generate_token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.CF_CURATOR_APP_ID }}
+          private-key: ${{ secrets.CF_CURATOR_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+
       - name: setup conda
         uses: mamba-org/setup-micromamba@f457c30a868e4760d3a6fcea5f25dc655b8edf39 # v3.2.1
         with:
@@ -42,14 +51,6 @@ jobs:
             channel_priority: strict
             channels:
               - conda-forge
-
-      - name: generate token
-        id: generate_token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          client-id: ${{ secrets.CF_CURATOR_APP_ID }}
-          private-key: ${{ secrets.CF_CURATOR_PRIVATE_KEY }}
-          owner: ${{ github.repository_owner }}
 
       - name: install code
         run: |
@@ -68,3 +69,25 @@ jobs:
           GH_TOKEN: ${{ steps.generate_token.outputs.token }}
           GH_TOKEN_FOR_ADMIN: ${{ secrets.CF_ADMIN_GITHUB_TOKEN }}
 
+
+      # a crash before the job sets its final status (e.g. setup failing) would
+      # otherwise leave an earlier `pending` status in place forever
+      - name: report failure
+        if: failure() && steps.generate_token.outputs.token != ''
+        shell: bash
+        run: |
+          status_url="repos/conda-forge/${REPO}/commits/${SHA}/status"
+          state=$(gh api "${status_url}" \
+            --jq '.statuses[] | select(.context == "conda-forge-automerge-service") | .state')
+          # only touch PRs this job already marked, never add a status to new ones
+          if [[ "${state}" == "pending" ]]; then
+            gh api -X POST "repos/conda-forge/${REPO}/statuses/${SHA}" \
+              -f state=error \
+              -f context=conda-forge-automerge-service \
+              -f description="Automerge job failed." \
+              -f target_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          fi
+        env:
+          GH_TOKEN: ${{ steps.generate_token.outputs.token }}
+          REPO: ${{ inputs.repo }}
+          SHA: ${{ inputs.sha }}
