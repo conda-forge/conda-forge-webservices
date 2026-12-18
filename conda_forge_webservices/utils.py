@@ -9,6 +9,18 @@ from contextlib import contextmanager
 import github
 
 ALLOWED_CMD_NON_FEEDSTOCKS = ["staged-recipes", "admin-requests"]
+
+
+def is_maintenance_team_feedstock(repo_name: str) -> bool:
+    """Whether the repo is the placeholder feedstock of a maintenance team.
+
+    These feedstocks (``<scope>-packagers-feedstock``) never build anything: they only
+    manage the members of the ``conda-forge/<scope>-packagers`` team through their
+    ``extra.recipe-maintainers``.
+    """
+    return repo_name.lower().endswith("-packagers-feedstock")
+
+
 LOGGER = logging.getLogger("conda_forge_webservices")
 
 # How long a client will wait for a rate limit to reset before giving up. Has to

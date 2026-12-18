@@ -17,6 +17,7 @@ from conda_forge_webservices.tokens import (
 )
 from conda_forge_webservices.utils import _test_and_raise_besides_file_not_exists
 from conda_forge_webservices.utils import (
+    is_maintenance_team_feedstock,
     log_title_and_message_at_level,
 )
 
@@ -159,6 +160,10 @@ def update_team(org_name, repo_name, commit=None):
         return
 
     team_name = repo_name.rsplit("-feedstock", 1)[0].lower()
+    # Teams that are not managed by a feedstock: never touch them, even if a
+    # feedstock with a matching name shows up. Maintenance teams (`*-packagers`)
+    # are NOT listed here on purpose: their placeholder feedstocks
+    # (`<scope>-packagers-feedstock`) manage their members like any other feedstock.
     if team_name in [
         "all-members",
         "arm-arch",
@@ -171,7 +176,6 @@ def update_team(org_name, repo_name, commit=None):
         "core",
         "emeritus-core",
         "miniforge",
-        "perl-packagers",
         "staged-recipes",
         "systems",
         "test-team-team",
@@ -233,7 +237,20 @@ def update_team(org_name, repo_name, commit=None):
                 """.format(addm, "were" if addm.count(",") >= 1 else "was")
                 )
 
-            if addm or newm:
+            if (addm or newm) and is_maintenance_team_feedstock(repo_name):
+                message += textwrap.dedent(f"""
+                    You should get push access to all the feedstocks maintained by
+                    the `conda-forge/{team_name}` team, i.e. those listing it in their
+                    `extra.recipe-maintainers`. This feedstock never builds anything:
+                    it only manages the members of the team.
+
+                    Feel free to join the community on [Zulip](https://conda-forge.zulipchat.com).
+
+                    NOTE: Please make sure to not push to the repositories directly.
+                        Use branches in your fork for any changes and send a PR.
+                        More details on this are [here](https://conda-forge.org/docs/maintainer/updating_pkgs.html#forking-and-pull-requests).
+                """)
+            elif addm or newm:
                 message += textwrap.dedent("""
                     You should get push access to this feedstock and CI services.
 
