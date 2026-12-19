@@ -3,6 +3,7 @@ import github
 import io
 import os
 import re
+import sys
 import time
 import shutil
 import tempfile
@@ -972,16 +973,107 @@ def _determine_recipe_path(repo):
     return None
 
 
+def _get_exclusive_config_file():
+    """Use the conda-forge-pinning file shipped in the current environment
+    if it is there to avoid downloading the pinning file from the network.
+    """
+    exclusive_config_file = os.path.join(sys.prefix, "conda_build_config.yaml")
+    if not os.path.exists(exclusive_config_file):
+        return None
+    return exclusive_config_file
+
+
+def _render_feedstock_readme(forge_dir):
+    """Render README.md for a feedstock checkout with conda-smithy.
+
+    This regenerates README.md and .github/CODEOWNERS from the recipe and
+    the conda-forge.yml settings. Feedstocks that skip rendering
+    (``skip_render: [README.md]``) are left alone, and so are feedstocks
+    without their own ``templates/README.md.tmpl``: render_readme's loader
+    falls back to conda-smithy's packaged default template, which would
+    clobber a hand-written README. Raises on failure; callers are expected
+    to treat that as non-fatal.
+    """
+    if not os.path.exists(os.path.join(forge_dir, "templates", "README.md.tmpl")):
+        LOGGER.debug(
+            "No README.md.tmpl in %s; leaving a hand-written README alone",
+            forge_dir,
+        )
+        return
+
+    # import here since these are heavy imports only needed on this path
+    from conda_smithy import configure_feedstock
+    from conda_smithy.utils import RATTLER_BUILD
+
+    exclusive_config_file = _get_exclusive_config_file()
+
+    forge_config = configure_feedstock._load_forge_config(
+        forge_dir,
+        exclusive_config_file,
+    )
+    jinja_env = configure_feedstock.make_jinja_env(forge_dir)
+
+    # render_readme renders the recipe metadata itself when it is not given
+    # any, but that standalone path cannot compute the variants for v1
+    # recipes (recipe.yaml rendered with rattler-build). So we pre-compute
+    # the recipe metas and hand them to render_readme via render_info.
+    # This is a subset of the variant computation configure_feedstock.main
+    # does: recipes whose variants live in recipe/variants.yaml may fail to
+    # render and fall back safely (the README is simply left as it is).
+    # The migrators that main applies are skipped here; they do not affect
+    # the maintainer list shown in the README.
+    recipe_dir = os.path.join(forge_dir, forge_config["recipe_dir"])
+    if forge_config["conda_build_tool"] == RATTLER_BUILD:
+        import conda_build.config
+        import conda_build.variants
+        from rattler_build_conda_compat.render import render as rattler_render
+
+        config = conda_build.config.get_or_merge_config(
+            None,
+            exclusive_config_file=exclusive_config_file,
+        )
+        config.variant = {}
+        combined_variant_spec, _ = conda_build.variants.get_package_combined_spec(
+            recipe_dir,
+            config=config,
+        )
+        metas = rattler_render(
+            recipe_dir,
+            exclusive_config_file=exclusive_config_file,
+            variants=combined_variant_spec,
+        )
+    else:
+        import conda_build.api
+
+        metas = conda_build.api.render(
+            recipe_dir,
+            exclusive_config_file=exclusive_config_file,
+            permit_undefined_jinja=True,
+            finalize=False,
+            bypass_env_check=True,
+            trim_skip=False,
+        )
+    metas = [m[0] for m in metas]
+
+    configure_feedstock.render_readme(
+        jinja_env=jinja_env,
+        forge_config=forge_config,
+        forge_dir=forge_dir,
+        render_info=[{"metas_list_of_lists": [metas], "enable_platform": [True]}],
+    )
+
+
 def _update_user(repo, user, action: Literal["add", "remove"] = "add"):
-    # a feedstock has user names in three spots as of 2021/06/19
+    # a feedstock has user names in three spots
     # 1. the recipe maintainers section
     # 2. the CODEOWNERS file
     # 3. the README
     #
-    # The location in the README is subject to change and so we won't adjust it.
-    # However, the recipe and the CODEOWNERS file are structured and so we can
-    # adjust those easily enough.
-    # Those happen to also be the only locations where adding a user really matters.
+    # The recipe and the CODEOWNERS file are structured and so we adjust
+    # those directly. The layout of the README can change over time, so
+    # instead of editing it by hand we regenerate it with conda-smithy's own
+    # renderer below. A failed render is not fatal and just leaves the
+    # README as it is.
 
     recipe_path = _determine_recipe_path(repo)
     if not recipe_path or not os.path.exists(recipe_path):
@@ -1086,10 +1178,35 @@ def _update_user(repo, user, action: Literal["add", "remove"] = "add"):
     with open(recipe_path, "w") as fp:
         fp.write("\n".join(new_lines) + "\n")
 
+    # try to refresh the README with conda-smithy so the maintainer list
+    # there stays in sync; a failed render is not fatal and just keeps
+    # today's behavior of only updating the recipe and CODEOWNERS
+    readme_path = os.path.join(repo.working_dir, "README.md")
+    try:
+        if os.path.exists(readme_path):
+            with open(readme_path) as fp:
+                readme_before = fp.read()
+            _render_feedstock_readme(repo.working_dir)
+            with open(readme_path) as fp:
+                readme_after = fp.read()
+            if readme_after != readme_before:
+                repo.index.add([readme_path])
+    except Exception:
+        LOGGER.warning(
+            "README render failed for %s; keeping the recipe and"
+            " CODEOWNERS changes as they are",
+            repo.working_dir,
+            exc_info=True,
+        )
+
     # and commit
     repo.index.add([recipe_path])
     if os.path.exists(co_path):
         repo.index.add([co_path])
+    elif (".github/CODEOWNERS", 0) in repo.index.entries:
+        # the README render deletes CODEOWNERS when the last maintainer is
+        # removed; stage that deletion so it lands in the commit
+        repo.index.remove([".github/CODEOWNERS"])
     author = Actor(
         "conda-forge-webservices[bot]",
         "121827174+conda-forge-webservices[bot]@users.noreply.github.com",
