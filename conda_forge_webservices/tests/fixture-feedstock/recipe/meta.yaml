@@ -1,0 +1,19 @@
+package:
+  name: test-package
+  version: "1.0"
+build:
+  noarch: python
+  script: python -c "print(1)"
+requirements:
+  host:
+    - python
+    - pip
+  run:
+    - python
+about:
+  home: https://example.com
+  license: MIT
+  summary: A test package
+extra:
+  recipe-maintainers:
+    - alice

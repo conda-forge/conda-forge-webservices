@@ -1,4 +1,5 @@
 import os
+import shutil
 import unittest.mock as mock
 from pathlib import Path
 
@@ -683,13 +684,61 @@ def test_find_reactable_comment(number, comment_id, review_id):
     assert hasattr(comment, "create_reaction")
 
 
+# the fixture feedstock tree is checked in next to the tests and copied
+# into a tmp repo in the fixtures below, mirroring how the repo builds
+# feedstock test fixtures from checked-in files in tests/test_live_rerender.py
+_FIXTURE_FEEDSTOCK_DIR = os.path.join(os.path.dirname(__file__), "fixture-feedstock")
+
+
 @pytest.fixture
 def pillow_feedstock(tmp_path):
-    yield Repo.clone_from(
+    repo = Repo.clone_from(
         "https://github.com/conda-forge/pillow-feedstock.git",
         tmp_path,
         depth=1,
     )
+    # upstream pillow-feedstock does not commit templates/README.md.tmpl, so
+    # its README is treated as hand-written and rendering would be skipped;
+    # give it the feedstock-owned template (the maintainer-relevant portion
+    # of conda-smithy's packaged template) the render path below needs
+    templates_dir = Path(repo.working_dir, "templates")
+    templates_dir.mkdir()
+    shutil.copy(
+        os.path.join(_FIXTURE_FEEDSTOCK_DIR, "templates", "README.md.tmpl"),
+        templates_dir / "README.md.tmpl",
+    )
+    yield repo
+
+
+@pytest.fixture
+def minimal_feedstock(tmp_path):
+    # a small v0 feedstock checkout that conda-smithy can render locally
+    repo = Repo.init(tmp_path)
+    with repo.config_writer() as config_writer:
+        config_writer.set_value("user", "name", "test")
+        config_writer.set_value("user", "email", "test@example.com")
+    for rel_path in [
+        "conda-forge.yml",
+        "recipe/meta.yaml",
+        ".github/CODEOWNERS",
+        "templates/README.md.tmpl",
+        "README.md",
+    ]:
+        src = os.path.join(_FIXTURE_FEEDSTOCK_DIR, *rel_path.split("/"))
+        dst = tmp_path.joinpath(*rel_path.split("/"))
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(src, dst)
+    repo.index.add(
+        [
+            "conda-forge.yml",
+            "recipe/meta.yaml",
+            ".github/CODEOWNERS",
+            "templates/README.md.tmpl",
+            "README.md",
+        ]
+    )
+    repo.index.commit("initial commit")
+    yield repo
 
 
 def _read_codeowners_words(repo):
@@ -703,18 +752,39 @@ def _read_recipe_stripped_lines(repo):
     return []
 
 
+def _read_readme_text(repo):
+    return Path(repo.working_dir, "README.md").read_text()
+
+
 def test_add_and_remove_user(pillow_feedstock):
     assert remove_user(pillow_feedstock, "doesnotexist") is False
     assert "@doesnotexist" not in _read_codeowners_words(pillow_feedstock)
     assert "- doesnotexist" not in _read_recipe_stripped_lines(pillow_feedstock)
+    assert "@doesnotexist" not in _read_readme_text(pillow_feedstock)
 
     assert add_user(pillow_feedstock, "doesnotexist") is True
     assert "@doesnotexist" in _read_codeowners_words(pillow_feedstock)
     assert "- doesnotexist" in _read_recipe_stripped_lines(pillow_feedstock)
+    assert "@doesnotexist" in _read_readme_text(pillow_feedstock)
 
     assert remove_user(pillow_feedstock, "doesnotexist") is True
     assert "@doesnotexist" not in _read_codeowners_words(pillow_feedstock)
     assert "- doesnotexist" not in _read_recipe_stripped_lines(pillow_feedstock)
+    assert "@doesnotexist" not in _read_readme_text(pillow_feedstock)
+
+    # if rendering the README fails, the recipe and CODEOWNERS edits still
+    # happen and the README is left untouched; a different user is used
+    # here so the assertions below stay valid
+    cf_yml_path = Path(pillow_feedstock.working_dir, "conda-forge.yml")
+    readme_before = _read_readme_text(pillow_feedstock)
+    cf_yml_path.write_text("bot: [\n")
+    try:
+        assert add_user(pillow_feedstock, "renderfail") is True
+        assert "- renderfail" in _read_recipe_stripped_lines(pillow_feedstock)
+        assert "@renderfail" in _read_codeowners_words(pillow_feedstock)
+        assert _read_readme_text(pillow_feedstock) == readme_before
+    finally:
+        pillow_feedstock.git.checkout("conda-forge.yml")
 
     os.rename(
         os.path.join(pillow_feedstock.working_dir, "recipe"),
@@ -723,6 +793,76 @@ def test_add_and_remove_user(pillow_feedstock):
     assert remove_user(pillow_feedstock, "doesnotexist") is None
     assert "@doesnotexist" not in _read_codeowners_words(pillow_feedstock)
     assert "- doesnotexist" not in _read_recipe_stripped_lines(pillow_feedstock)
+
+
+def test_minimal_feedstock_readme_render(minimal_feedstock):
+    # the README is regenerated with conda-smithy and picks up the
+    # new maintainer
+    assert add_user(minimal_feedstock, "newuser") is True
+    readme = _read_readme_text(minimal_feedstock)
+    assert "@alice" in readme
+    assert "@newuser" in readme
+    assert "@doesnotexist" not in readme
+
+    assert remove_user(minimal_feedstock, "newuser") is True
+    readme = _read_readme_text(minimal_feedstock)
+    assert "@alice" in readme
+    assert "@newuser" not in readme
+
+
+def test_minimal_feedstock_readme_skip_render(minimal_feedstock):
+    # feedstocks that skip README rendering are left alone; use the checked-in
+    # skip_render conda-forge.yml variant as the minimal in-test variation
+    shutil.copy(
+        os.path.join(_FIXTURE_FEEDSTOCK_DIR, "conda-forge-skip-render.yml"),
+        Path(minimal_feedstock.working_dir, "conda-forge.yml"),
+    )
+    readme_before = _read_readme_text(minimal_feedstock)
+    assert add_user(minimal_feedstock, "newuser") is True
+    assert "- newuser" in _read_recipe_stripped_lines(minimal_feedstock)
+    assert _read_readme_text(minimal_feedstock) == readme_before
+
+
+def test_minimal_feedstock_handwritten_readme_untouched(minimal_feedstock):
+    # a hand-written README with no templates/README.md.tmpl and no
+    # skip_render is left byte-identical while the recipe and CODEOWNERS
+    # edits still land in the commit
+    (Path(minimal_feedstock.working_dir) / "templates" / "README.md.tmpl").unlink()
+    readme_before = _read_readme_text(minimal_feedstock)
+    assert add_user(minimal_feedstock, "newuser") is True
+    assert "- newuser" in _read_recipe_stripped_lines(minimal_feedstock)
+    assert "@newuser" in _read_codeowners_words(minimal_feedstock)
+    assert _read_readme_text(minimal_feedstock) == readme_before
+
+    head_tree = minimal_feedstock.head.commit.tree
+    assert b"newuser" in (head_tree / "recipe" / "meta.yaml").data_stream.read()
+    assert b"newuser" in (head_tree / ".github" / "CODEOWNERS").data_stream.read()
+    assert (head_tree / "README.md").data_stream.read() == readme_before.encode()
+
+
+def test_minimal_feedstock_last_maintainer_removed(minimal_feedstock, monkeypatch):
+    # removing the last maintainer makes a successful render delete
+    # .github/CODEOWNERS; that deletion must be staged so it lands in the
+    # commit instead of leaving a stale CODEOWNERS behind. The real render
+    # is emulated here because conda-smithy's render_readme currently fails
+    # on v0 recipes whose recipe-maintainers list becomes empty (upstream
+    # bug), in which case the render falls back safely.
+    from conda_forge_webservices import commands
+
+    def fake_render(forge_dir):
+        # what render_readme does when maintainers == []
+        Path(forge_dir, ".github", "CODEOWNERS").unlink()
+
+    monkeypatch.setattr(commands, "_render_feedstock_readme", fake_render)
+    assert remove_user(minimal_feedstock, "alice") is True
+    assert not Path(minimal_feedstock.working_dir, ".github", "CODEOWNERS").exists()
+    head_tree = minimal_feedstock.head.commit.tree
+    try:
+        github_blobs = [blob.name for blob in (head_tree / ".github").blobs]
+    except KeyError:
+        # the whole .github directory is gone from the commit tree
+        github_blobs = []
+    assert "CODEOWNERS" not in github_blobs
 
 
 @mock.patch("conda_forge_webservices.commands.get_app_token_for_webservices_only")
