@@ -805,18 +805,18 @@ package:
   category: main
   optional: false
 - name: conda-forge-pinning
-  version: 2026.12.19.09.10.19
+  version: 2026.12.19.19.41.40
   manager: conda
   platform: linux-64
   dependencies: {}
-  url: https://conda.anaconda.org/conda-forge/noarch/conda-forge-pinning-2026.12.19.09.10.19-hd8ed1ab_1.conda
+  url: https://conda.anaconda.org/conda-forge/noarch/conda-forge-pinning-2026.12.19.19.41.40-hd8ed1ab_1.conda
   hash:
-    md5: 7bb192c6630bfddf605ae6b9a51a2131
-    sha256: 41aeb6643a458e0a31723d79784a460cafc1602b0cfe013b95e97fdda90adc9c
+    md5: cf478552e0df514798fa3578cff8ce79
+    sha256: 0a5adf0474fb2534528149e13152f503bd0e4452ab4a551d6ca8f5bb605aea65
   category: main
   optional: false
 - name: conda-forge-tick
-  version: 2026.12.96
+  version: 2026.12.103
   manager: conda
   platform: linux-64
   dependencies:
@@ -874,10 +874,10 @@ package:
     tqdm: ''
     wget: ''
     wurlitzer: ''
-  url: https://conda.anaconda.org/conda-forge/noarch/conda-forge-tick-2026.12.96-pyhc364b38_0.conda
+  url: https://conda.anaconda.org/conda-forge/noarch/conda-forge-tick-2026.12.103-pyhc364b38_0.conda
   hash:
-    md5: 09611cd974167e2f7b891e44af9d7fae
-    sha256: 5e0f6b73d970b8608abe154a9360903eaa12efe04bb1c26aa91f516f99b0ff8e
+    md5: 7f03524568a72c9812a4660bd05b327f
+    sha256: 03cefd69858c41671d069ea98a7ae512800201548e9f2f85653ff9c0dd1f97b5
   category: main
   optional: false
 - name: conda-index
@@ -1523,15 +1523,15 @@ package:
   category: main
   optional: false
 - name: filelock
-  version: 4.6.0
+  version: 4.7.0
   manager: conda
   platform: linux-64
   dependencies:
     python: '>=3.11'
-  url: https://conda.anaconda.org/conda-forge/noarch/filelock-4.6.0-pyh5ded981_0.conda
+  url: https://conda.anaconda.org/conda-forge/noarch/filelock-4.7.0-pyh5ded981_0.conda
   hash:
-    md5: 9f4b6dfeed385f6c77cc7ba3c305df68
-    sha256: d0ef2d2d43cff65eaf7cd4dd9934b8b238cb5c3ea507999a1615fc4587d7c883
+    md5: 49a0101d13716f19c96b1deca0771a06
+    sha256: 6b08d417306f0fccd766702cc6eb6e4ca9a28b44e113dbe03f491c392eb0086e
   category: main
   optional: false
 - name: flaky
@@ -4681,16 +4681,16 @@ package:
   category: main
   optional: false
 - name: python-discovery
-  version: 1.9.14
+  version: 1.9.15
   manager: conda
   platform: linux-64
   dependencies:
     filelock: '>=3.16.1'
     python: '>=3.11'
-  url: https://conda.anaconda.org/conda-forge/noarch/python-discovery-1.9.14-pyh5ded981_0.conda
+  url: https://conda.anaconda.org/conda-forge/noarch/python-discovery-1.9.15-pyh5ded981_0.conda
   hash:
-    md5: 0c80b367987a69e0d8d50b2d669b9d9a
-    sha256: fb8930832e9f235671cc1cc084a347a9a9df9a74bf5cfe2d4abb56f4ac0c08f6
+    md5: 2534e8482af1607cbc00cf043c183add
+    sha256: 232ef5f9cc3c2ce74f543fb5f1b56ae2b1a252d07a294e9abe22ae9889a6aca3
   category: main
   optional: false
 - name: python-dotenv
