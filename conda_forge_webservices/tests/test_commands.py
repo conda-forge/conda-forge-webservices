@@ -121,7 +121,7 @@ def set_dummy_gh_token():
                 "sure wish @conda-forge-admin would please add noarch python",
                 "sure wish @conda-forge-admin would add noarch python",
             ],
-            marks=pytest.mark.xfail("make noarch command is disabled"),
+            marks=pytest.mark.xfail(reason="make noarch command is disabled"),
         ),
         (
             "relint",
@@ -271,7 +271,7 @@ def test_pr_command_triggers(
                 "please add bot automerge, @conda-forge-admin",
                 "add bot automerge, @conda-forge-admin",
             ],
-            marks=pytest.mark.xfail("add bot automerge command is disabled"),
+            marks=pytest.mark.xfail(reason="add bot automerge command is disabled"),
         ),
         (
             "rerender",
@@ -333,7 +333,7 @@ def test_pr_command_triggers(
                 "sure wish @conda-forge-admin would please add noarch python",
                 "sure wish @conda-forge-admin would add noarch python",
             ],
-            marks=pytest.mark.xfail("make noarch command is disabled"),
+            marks=pytest.mark.xfail(reason="make noarch command is disabled"),
         ),
         (
             "update_team",
@@ -366,7 +366,7 @@ def test_pr_command_triggers(
                 "please add user @blah, @conda-forge-admin",
                 "add user @blah, @conda-forge-admin",
             ],
-            marks=pytest.mark.xfail("add user command is disabled"),
+            marks=pytest.mark.xfail(reason="add user command is disabled"),
         ),
         pytest.param(
             "remove_user",
@@ -382,7 +382,7 @@ def test_pr_command_triggers(
                 "please remove user @blah, @conda-forge-admin",
                 "remove user @blah, @conda-forge-admin",
             ],
-            marks=pytest.mark.xfail("remove user command is disabled"),
+            marks=pytest.mark.xfail(reason="remove user command is disabled"),
         ),
         (
             "convert_v1",
