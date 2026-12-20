@@ -1198,6 +1198,9 @@ def remove_bot_automerge(repo):
 def make_rerender_dummy_commit(repo, skip_ci=False):
     # add a dummy commit
     readme_file = os.path.join(repo.working_dir, "README.md")
+    if os.path.islink(readme_file):
+        raise RuntimeError("Cannot open symlink README.md files!")
+
     with open(readme_file, "a") as fp:
         fp.write("""\
 
