@@ -1201,7 +1201,7 @@ def make_rerender_dummy_commit(repo, skip_ci=False):
         "conda-forge-webservices[bot]",
         "121827174+conda-forge-webservices[bot]@users.noreply.github.com",
     )
-    message = "dummy commit for rerendering"
+    message = "empty commit from conda-forge-webservices"
     if skip_ci:
         # the version update pushed after it runs CI
         message = f"[ci skip] {message}"
