@@ -1196,23 +1196,12 @@ def remove_bot_automerge(repo):
 
 
 def make_rerender_dummy_commit(repo, skip_ci=False):
-    # add a dummy commit
-    readme_file = os.path.join(repo.working_dir, "README.md")
-    if os.path.islink(readme_file):
-        raise RuntimeError("Cannot open symlink README.md files!")
-
-    with open(readme_file, "a") as fp:
-        fp.write("""\
-
-<!-- dummy commit to enable rerendering -->
-
-""")
-    repo.index.add([readme_file])
+    # add an empty commit
     author = Actor(
         "conda-forge-webservices[bot]",
         "121827174+conda-forge-webservices[bot]@users.noreply.github.com",
     )
-    message = "dummy commit for rerendering"
+    message = "empty commit from conda-forge-webservices"
     if skip_ci:
         # the version update pushed after it runs CI
         message = f"[ci skip] {message}"

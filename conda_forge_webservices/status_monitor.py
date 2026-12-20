@@ -315,24 +315,32 @@ def cache_status_data():
         # now update the repo
         with tempfile.TemporaryDirectory() as tmpdir:
             subprocess.run(
-                (
-                    f"cd {tmpdir} && git clone --depth=1 "
-                    "https://github.com/conda-forge/conda-forge-status-monitor.git"
-                ),
-                shell=True,
+                [
+                    "git",
+                    "clone",
+                    "--depth=1",
+                    "https://github.com/conda-forge/conda-forge-status-monitor.git",
+                ],
                 check=True,
                 capture_output=True,
+                cwd=tmpdir,
             )
 
             pth = os.path.join(tmpdir, "conda-forge-status-monitor")
 
             subprocess.run(
-                f"cd {pth} && git remote set-url --push origin "
-                f"https://x-access-token:{gh_token}@github.com/"
-                "conda-forge/conda-forge-status-monitor.git",
-                shell=True,
+                [
+                    "git",
+                    "remote",
+                    "set-url",
+                    "--push",
+                    "origin",
+                    f"https://x-access-token:{gh_token}@github.com/"
+                    "conda-forge/conda-forge-status-monitor.git",
+                ],
                 check=True,
                 capture_output=True,
+                cwd=pth,
             )
 
             os.makedirs(os.path.join(pth, "data"), exist_ok=True)
@@ -341,17 +349,17 @@ def cache_status_data():
                 json.dump(latest_data, fp, indent=2)
 
             subprocess.run(
-                f"cd {pth} && git add data/latest.json",
-                shell=True,
+                ["git", "add", "data/latest.json"],
                 check=True,
                 capture_output=True,
+                cwd=pth,
             )
 
             stat = subprocess.run(
-                f"cd {pth} && git status",
-                shell=True,
+                ["git", "status"],
                 check=True,
                 capture_output=True,
+                cwd=pth,
             )
             status = stat.stdout.decode("utf-8")
             LOGGER.debug("    cache git status: %s", status)
@@ -364,17 +372,17 @@ def cache_status_data():
                     f"status data update {datetime.datetime.utcnow().isoformat()} "
                 )
                 subprocess.run(
-                    f"cd {pth} && git commit -m '{msg}'",
-                    shell=True,
+                    ["git", "commit", "-m", msg],
                     check=True,
                     capture_output=True,
+                    cwd=pth,
                 )
 
                 subprocess.run(
-                    f"cd {pth} && git push",
-                    shell=True,
+                    ["git", "push"],
                     check=True,
                     capture_output=True,
+                    cwd=pth,
                 )
             else:
                 LOGGER.info("    no status data to commit")
