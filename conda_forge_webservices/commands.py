@@ -40,7 +40,7 @@ NUM_GH_API_TRIES = 10
 
 pre = r"@conda-forge-(admin|linter)\s*[,:]?\s*"
 COMMAND_PREFIX = re.compile(pre, re.I)
-ADD_NOARCH_MSG = re.compile(pre + "(please )?(add|make) `?noarch:? python`?", re.I)
+# ADD_NOARCH_MSG = re.compile(pre + "(please )?(add|make) `?noarch:? python`?", re.I)
 RERENDER_MSG = re.compile(pre + "(please )?re-?render", re.I)
 RESTART_CI = re.compile(pre + "(please )?restart (build|builds|ci)", re.I)
 LINT_MSG = re.compile(pre + "(please )?(re-?)?lint", re.I)
@@ -48,12 +48,12 @@ UPDATE_TEAM_MSG = re.compile(pre + "(please )?(update|refresh) (the )?team", re.
 CONVERT_V1_MSG = re.compile(pre + "(please )?convert (feedstock |recipe )?to v1", re.I)
 PING_TEAM = re.compile(pre + r"(please )?ping (?P<team>\S+)", re.I)
 RERUN_BOT = re.compile(pre + "(please )?rerun (the )?bot", re.I)
-ADD_BOT_AUTOMERGE = re.compile(pre + "(please )?(add|enable) bot auto-?merge", re.I)
-REMOVE_BOT_AUTOMERGE = re.compile(
-    pre + "(please )?(remove|delete|stop|disable) bot auto-?merge", re.I
-)
-ADD_USER = re.compile(pre + r"(please )?add user @(?P<user>\S+)$", re.I)
-REMOVE_USER = re.compile(pre + r"(please )?remove user @(?P<user>\S+)$", re.I)
+# ADD_BOT_AUTOMERGE = re.compile(pre + "(please )?(add|enable) bot auto-?merge", re.I)
+# REMOVE_BOT_AUTOMERGE = re.compile(
+#     pre + "(please )?(remove|delete|stop|disable) bot auto-?merge", re.I
+# )
+# ADD_USER = re.compile(pre + r"(please )?add user @(?P<user>\S+)$", re.I)
+# REMOVE_USER = re.compile(pre + r"(please )?remove user @(?P<user>\S+)$", re.I)
 UPDATE_VERSION = re.compile(
     pre + r"(please )?update (the )?version",
     re.I,
@@ -358,7 +358,11 @@ def pr_detailed_comment(
 
     pr_commands = [LINT_MSG]
     if not is_staged_recipes:
-        pr_commands += [ADD_NOARCH_MSG, RERENDER_MSG, CONVERT_V1_MSG]
+        pr_commands += [
+            # ADD_NOARCH_MSG,
+            RERENDER_MSG,
+            CONVERT_V1_MSG,
+        ]
 
     if not any(command.search(comment) for command in pr_commands):
         if (not command_found) and actor not in [
@@ -395,9 +399,9 @@ def pr_detailed_comment(
         expected_changes = []
         if not is_staged_recipes:
             do_noarch = do_rerender = do_convert_v1 = False
-            if ADD_NOARCH_MSG.search(comment):
-                do_noarch = do_rerender = True
-                expected_changes.append("add noarch")
+            # if ADD_NOARCH_MSG.search(comment):
+            #     do_noarch = do_rerender = True
+            #     expected_changes.append("add noarch")
             if RERENDER_MSG.search(comment):
                 do_rerender = True
             if CONVERT_V1_MSG.search(comment):
@@ -507,23 +511,23 @@ def issue_comment(
 
     issue_commands = [
         UPDATE_TEAM_MSG,
-        ADD_NOARCH_MSG,
+        # ADD_NOARCH_MSG,
         RERENDER_MSG,
         CONVERT_V1_MSG,
-        ADD_BOT_AUTOMERGE,
-        ADD_USER,
-        REMOVE_USER,
-        REMOVE_BOT_AUTOMERGE,
+        # ADD_BOT_AUTOMERGE,
+        # ADD_USER,
+        # REMOVE_USER,
+        # REMOVE_BOT_AUTOMERGE,
         UPDATE_VERSION,
     ]
     send_pr_commands = [
-        ADD_NOARCH_MSG,
+        # ADD_NOARCH_MSG,
         RERENDER_MSG,
         CONVERT_V1_MSG,
-        ADD_BOT_AUTOMERGE,
-        ADD_USER,
-        REMOVE_USER,
-        REMOVE_BOT_AUTOMERGE,
+        # ADD_BOT_AUTOMERGE,
+        # ADD_USER,
+        # REMOVE_USER,
+        # REMOVE_BOT_AUTOMERGE,
         UPDATE_VERSION,
     ]
 
@@ -592,15 +596,16 @@ def issue_comment(
             do_version_update = False
             do_convert_v1 = False
             extra_msg = ""
-            if ADD_NOARCH_MSG.search(text):
-                pr_title = "chore: Add noarch: python"
-                comment_msg = "made the recipe `noarch: python`"
-                to_close = ADD_NOARCH_MSG.search(title)
+            # if ADD_NOARCH_MSG.search(text):
+            #     pr_title = "chore: Add noarch: python"
+            #     comment_msg = "made the recipe `noarch: python`"
+            #     to_close = ADD_NOARCH_MSG.search(title)
 
-                changed_anything |= make_noarch(git_repo)
-                do_rerender = True
-                changed_anything |= make_rerender_dummy_commit(git_repo)
-            elif RERENDER_MSG.search(text):
+            #     changed_anything |= make_noarch(git_repo)
+            #     do_rerender = True
+            #     changed_anything |= make_rerender_dummy_commit(git_repo)
+            # elif RERENDER_MSG.search(text):
+            if RERENDER_MSG.search(text):
                 pr_title = "chore: rerender"
                 comment_msg = "started rerendering the recipe"
                 to_close = RERENDER_MSG.search(title)
@@ -637,79 +642,84 @@ def issue_comment(
 
                 do_version_update = True
                 changed_anything |= make_rerender_dummy_commit(git_repo)
-            elif ADD_BOT_AUTOMERGE.search(text):
-                pr_title = "[ci skip] [cf admin skip] ***NO_CI*** adding bot automerge"
-                comment_msg = "added bot automerge"
-                to_close = ADD_BOT_AUTOMERGE.search(title)
-                check_bump_build = False
-                extra_msg = "\n\nMerge this PR to enable bot automerging.\n"
+            # elif ADD_BOT_AUTOMERGE.search(text):
+            #     pr_title = (
+            #         "[ci skip] [cf admin skip] "
+            #         "***NO_CI*** adding bot automerge"
+            #     )
+            #     comment_msg = "added bot automerge"
+            #     to_close = ADD_BOT_AUTOMERGE.search(title)
+            #     check_bump_build = False
+            #     extra_msg = "\n\nMerge this PR to enable bot automerging.\n"
 
-                changed_anything |= add_bot_automerge(git_repo)
-            elif REMOVE_BOT_AUTOMERGE.search(text):
-                pr_title = (
-                    "[ci skip] [cf admin skip] ***NO_CI*** removing bot automerge"
-                )
-                comment_msg = "removing bot automerge"
-                to_close = REMOVE_BOT_AUTOMERGE.search(title)
-                check_bump_build = False
-                extra_msg = "\n\nMerge this PR to disable bot automerging.\n"
+            #     changed_anything |= add_bot_automerge(git_repo)
+            # elif REMOVE_BOT_AUTOMERGE.search(text):
+            #     pr_title = (
+            #         "[ci skip] [cf admin skip] ***NO_CI*** removing bot automerge"
+            #     )
+            #     comment_msg = "removing bot automerge"
+            #     to_close = REMOVE_BOT_AUTOMERGE.search(title)
+            #     check_bump_build = False
+            #     extra_msg = "\n\nMerge this PR to disable bot automerging.\n"
 
-                changed_anything |= remove_bot_automerge(git_repo)
-            elif ADD_USER.search(text) or REMOVE_USER.search(text):
-                if m := (ADD_USER.search(title) or ADD_USER.search(comment)):
-                    verb, past_verb, gerund = "add", "added", "adding"
-                    user = m.group("user")
-                elif m := (REMOVE_USER.search(title) or REMOVE_USER.search(comment)):
-                    verb, past_verb, gerund = "remove", "removed", "removing"
-                    user = m.group("user")
-                else:
-                    verb, past_verb, gerund = None, None, None
-                    user = None
-                comment_msg = f"{past_verb} user @{user}"
+            #     changed_anything |= remove_bot_automerge(git_repo)
+            # elif ADD_USER.search(text) or REMOVE_USER.search(text):
+            #     if m := (ADD_USER.search(title) or ADD_USER.search(comment)):
+            #         verb, past_verb, gerund = "add", "added", "adding"
+            #         user = m.group("user")
+            #     elif m := (REMOVE_USER.search(title) or REMOVE_USER.search(comment)):
+            #         verb, past_verb, gerund = "remove", "removed", "removing"
+            #         user = m.group("user")
+            #     else:
+            #         verb, past_verb, gerund = None, None, None
+            #         user = None
+            #     comment_msg = f"{past_verb} user @{user}"
 
-                if user is None:
-                    err_msg = (
-                        "the user to process in the feedstock could not be found "
-                        "from the issue title or text"
-                    )
-                    to_close = False
-                else:
-                    if verb == "add":
-                        handled_user = add_user(git_repo, user)
-                    else:
-                        handled_user = remove_user(git_repo, user)
-                    if handled_user is None:
-                        err_msg = (
-                            "the recipe file and/or CODEOWNERS file could "
-                            "not be found or parsed properly when processing "
-                            f"user @{user} in the feedstock"
-                        )
-                        to_close = False
-                    else:
-                        if not handled_user:
-                            if verb == "add":
-                                err_msg = f"the recipe already has maintainer @{user}"
-                            else:
-                                err_msg = f"the recipe doesn't have maintainer @{user}"
-                            to_close = True
-                        else:
-                            do_rerender = False
-                            check_bump_build = False
-                            pr_title = f"[ci skip] {gerund} user @{user}"
-                            to_close = ADD_USER.search(title) or REMOVE_USER.search(
-                                title
-                            )
-                            extra_msg = (
-                                f"\n\nMerge this PR to {verb} the user. Please do not rerender "  # ruff: ignore[line-too-long]
-                                "this PR or change it in any way. It has `[ci skip]` in "  # ruff: ignore[line-too-long]
-                                "the commit message to avoid pushing a new build and so "  # ruff: ignore[line-too-long]
-                                "the build configuration in the feedstock should not be "  # ruff: ignore[line-too-long]
-                                "changed.\n\nPlease contact [conda-forge/core](https://"
-                                "conda-forge.org/docs/maintainer/maintainer_faq.html"
-                                "#mfaq-contact-core) to have this PR merged, if the "
-                                "maintainer is unresponsive."
-                            )
-                            changed_anything |= handled_user
+            #     if user is None:
+            #         err_msg = (
+            #             "the user to process in the feedstock could not be found "
+            #             "from the issue title or text"
+            #         )
+            #         to_close = False
+            #     else:
+            #         if verb == "add":
+            #             handled_user = add_user(git_repo, user)
+            #         else:
+            #             handled_user = remove_user(git_repo, user)
+            #         if handled_user is None:
+            #             err_msg = (
+            #                 "the recipe file and/or CODEOWNERS file could "
+            #                 "not be found or parsed properly when processing "
+            #                 f"user @{user} in the feedstock"
+            #             )
+            #             to_close = False
+            #         else:
+            #             if not handled_user:
+            #                 if verb == "add":
+            #                     err_msg = f"the recipe already has maintainer @{user}"
+            #                 else:
+            #                     err_msg = (
+            #                         f"the recipe doesn't have maintainer @{user}"
+            #                     )
+            #                 to_close = True
+            #             else:
+            #                 do_rerender = False
+            #                 check_bump_build = False
+            #                 pr_title = f"[ci skip] {gerund} user @{user}"
+            #                 to_close = ADD_USER.search(title) or REMOVE_USER.search(
+            #                     title
+            #                 )
+            #                 extra_msg = (
+            #                     f"\n\nMerge this PR to {verb} the user. Please do not rerender "  # ruff: ignore[line-too-long]
+            #                     "this PR or change it in any way. It has `[ci skip]` in "  # ruff: ignore[line-too-long]
+            #                     "the commit message to avoid pushing a new build and so "  # ruff: ignore[line-too-long]
+            #                     "the build configuration in the feedstock should not be "  # ruff: ignore[line-too-long]
+            #                     "changed.\n\nPlease contact [conda-forge/core](https://"
+            #                     "conda-forge.org/docs/maintainer/maintainer_faq.html"
+            #                     "#mfaq-contact-core) to have this PR merged, if the "
+            #                     "maintainer is unresponsive."
+            #                 )
+            #                 changed_anything |= handled_user
 
             if changed_anything:
                 pr_message = textwrap.dedent("""
