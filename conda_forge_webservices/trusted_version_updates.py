@@ -397,6 +397,18 @@ def _requester(claims: dict[str, Any]) -> str:
     return text
 
 
+def _delete_admin_feedstock_branch(forked_user_gh_repo, branch_name):
+    try:
+        forked_user_gh_repo.get_git_ref(f"heads/{branch_name}").delete()
+    except github.GithubException:
+        LOGGER.warning(
+            "could not delete branch '%s' of '%s'",
+            branch_name,
+            forked_user_gh_repo.full_name,
+            exc_info=True,
+        )
+
+
 def open_version_update_pr(request: Authorized) -> dict[str, Any]:
     """Open the draft pull request and set the version updater going on it.
 
@@ -418,23 +430,30 @@ def open_version_update_pr(request: Authorized) -> dict[str, Any]:
         branch_name,
         start_point=request.sha,
     )
-    make_rerender_dummy_commit_via_api(forked_user_gh_repo, branch_name, skip_ci=True)
-    pr = open_admin_pr(
-        repo,
-        forked_user,
-        branch_name,
-        base=request.branch,
-        title=f"chore: update version to {request.version}",
-        body=(
-            "Hi! This is the friendly automated conda-forge-webservice.\n\n"
-            f"{_requester(request.claims)} asked for this feedstock to be "
-            f"updated to `{request.version}` using trusted publishing.\n\n"
-            "I'm updating the recipe now and will push to this pull "
-            "request shortly.\n\n"
-            f"{TRUSTED_PUBLISHING_MARKER}\n"
-        ),
-        draft=True,
-    )
+    try:
+        make_rerender_dummy_commit_via_api(
+            forked_user_gh_repo, branch_name, skip_ci=True
+        )
+        pr = open_admin_pr(
+            repo,
+            forked_user,
+            branch_name,
+            base=request.branch,
+            title=f"chore: update version to {request.version}",
+            body=(
+                "Hi! This is the friendly automated conda-forge-webservice.\n\n"
+                f"{_requester(request.claims)} asked for this feedstock to be "
+                f"updated to `{request.version}` using trusted publishing.\n\n"
+                "I'm updating the recipe now and will push to this pull "
+                "request shortly.\n\n"
+                f"{TRUSTED_PUBLISHING_MARKER}\n"
+            ),
+            draft=True,
+        )
+    except Exception:
+        if forked_user_gh_repo is not None:
+            _delete_admin_feedstock_branch(forked_user_gh_repo, branch_name)
+        raise
 
     try:
         run = dispatch_version_update(

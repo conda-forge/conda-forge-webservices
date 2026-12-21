@@ -1,4 +1,5 @@
 import subprocess
+import unittest.mock as mock
 
 import pytest
 import requests
@@ -601,9 +602,9 @@ def opening(monkeypatch):
         )
         seen["branch_name"] = branch_name
 
-        return "gh repo", "conda-forge-admin"
+        return mock.MagicMock(name="gh repo"), "conda-forge-admin"
 
-    def _open(repo, git_repo, forked_user, branch_name, **kwargs):
+    def _open(repo, forked_user, branch_name, **kwargs):
         seen["open_admin_pr"] = kwargs
         return seen["pr"]
 
@@ -688,3 +689,19 @@ def test_a_live_test_can_dispatch_at_its_branch(opening, monkeypatch):
     monkeypatch.delenv(tvu.DISPATCH_REF_ENV)
     tvu.open_version_update_pr(REQUEST)
     assert dispatched["dispatch_ref"] is None
+
+
+def test_the_branch_is_deleted_if_no_pull_request_is_opened(opening, monkeypatch):
+    def _open(*args, **kwargs):
+        raise RuntimeError("no pull request")
+
+    deleted = []
+    monkeypatch.setattr(tvu, "open_admin_pr", _open)
+    monkeypatch.setattr(
+        tvu, "_delete_admin_feedstock_branch", lambda *args: deleted.append(args)
+    )
+    with pytest.raises(RuntimeError, match="no pull request"):
+        tvu.open_version_update_pr(REQUEST)
+
+    assert deleted[0][1] == opening["branch_name"]
+    assert "gh repo" in repr(deleted[0][0])
