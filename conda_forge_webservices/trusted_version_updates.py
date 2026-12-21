@@ -421,7 +421,6 @@ def open_version_update_pr(request: Authorized) -> dict[str, Any]:
     make_rerender_dummy_commit_via_api(forked_user_gh_repo, branch_name, skip_ci=True)
     pr = open_admin_pr(
         repo,
-        None,
         forked_user,
         branch_name,
         base=request.branch,
@@ -435,7 +434,6 @@ def open_version_update_pr(request: Authorized) -> dict[str, Any]:
             f"{TRUSTED_PUBLISHING_MARKER}\n"
         ),
         draft=True,
-        push_branch_to_origin=False,
     )
 
     try:

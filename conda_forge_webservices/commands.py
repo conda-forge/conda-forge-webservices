@@ -756,14 +756,12 @@ def issue_comment(
 
                 pr = open_admin_pr(
                     repo,
-                    None,
                     forked_user,
                     forked_repo_branch,
                     base=default_branch,
                     title=pr_title,
                     body=pr_message,
                     draft=do_rerender or do_version_update,
-                    push_branch_to_origin=False,
                 )
 
                 message = textwrap.dedent("""
@@ -953,7 +951,6 @@ def make_admin_feedstock_branch_via_api(
 
 def open_admin_pr(
     repo,
-    git_repo,
     forked_user,
     branch_name,
     *,
@@ -961,11 +958,8 @@ def open_admin_pr(
     title,
     body,
     draft,
-    push_branch_to_origin,
 ):
     """Push a branch made by admin_feedstock_branch and open its pull request."""
-    if push_branch_to_origin:
-        git_repo.git.push("origin", branch_name)
     return repo.create_pull(
         title=title,
         body=body,

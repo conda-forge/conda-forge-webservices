@@ -47,14 +47,12 @@ def test_live_admin_pr(skip_if_no_tokens):
         # this does has to happen inside it
         pr = open_admin_pr(
             repo,
-            None,
             forked_user,
             branch,
             base=default_branch,
             title=f"{SKIP_CI} live test of the admin pull request plumbing",
             body=("Opened by the conda-forge-webservices live tests. Safe to close."),
             draft=True,
-            push_branch_to_origin=True,
         )
 
         assert not os.path.exists(work_dir)
