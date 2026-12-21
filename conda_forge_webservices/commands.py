@@ -600,6 +600,17 @@ def issue_comment(
         if UPDATE_TEAM_MSG.search(title):
             app_issue.edit(state="closed")
 
+    if _issue_has_attached_prs(app_issue):
+        message = textwrap.dedent(
+            """
+            Hi! This is the friendly automated conda-forge-webservice.
+
+            I see this issue already has an open PR from the webservices. Please put further commands in that PR directly.
+            """  # ruff: ignore[line-too-long]
+        )
+        app_issue.create_comment(message)
+        return
+
     if any(command.search(text) for command in send_pr_commands):
         forked_repo_branch = f"conda_forge_admin_h{uuid.uuid4().hex[:6]}_{issue_num}"
         with admin_feedstock_branch(
@@ -608,7 +619,6 @@ def issue_comment(
             git_repo,
             forked_user,
         ):
-            issue_has_attached_prs = _issue_has_attached_prs(app_issue)
             err_msg = None
             changed_anything = False
             check_bump_build = True
@@ -672,15 +682,14 @@ def issue_comment(
                 extra_msg = "\n\nMerge this PR to enable bot automerging.\n"
                 push_branch_to_origin = False
 
-                if not issue_has_attached_prs:
-                    made_branch_via_api = True
-                    forked_user_gh_repo = gh.get_repo(f"{forked_user}/{repo_name}")
-                    changed_anything |= add_bot_automerge(
-                        gh_repo=app_repo,
-                        pr_gh_repo=forked_user_gh_repo,
-                        branch=forked_repo_branch,
-                        gh=gh,
-                    )
+                made_branch_via_api = True
+                forked_user_gh_repo = gh.get_repo(f"{forked_user}/{repo_name}")
+                changed_anything |= add_bot_automerge(
+                    gh_repo=app_repo,
+                    pr_gh_repo=forked_user_gh_repo,
+                    branch=forked_repo_branch,
+                    gh=gh,
+                )
             elif REMOVE_BOT_AUTOMERGE.search(text):
                 pr_title = (
                     "[ci skip] [cf admin skip] ***NO_CI*** removing bot automerge"
@@ -691,15 +700,14 @@ def issue_comment(
                 extra_msg = "\n\nMerge this PR to disable bot automerging.\n"
                 push_branch_to_origin = False
 
-                if not issue_has_attached_prs:
-                    made_branch_via_api = True
-                    forked_user_gh_repo = gh.get_repo(f"{forked_user}/{repo_name}")
-                    changed_anything |= remove_bot_automerge(
-                        gh_repo=app_repo,
-                        pr_gh_repo=forked_user_gh_repo,
-                        branch=forked_repo_branch,
-                        gh=gh,
-                    )
+                made_branch_via_api = True
+                forked_user_gh_repo = gh.get_repo(f"{forked_user}/{repo_name}")
+                changed_anything |= remove_bot_automerge(
+                    gh_repo=app_repo,
+                    pr_gh_repo=forked_user_gh_repo,
+                    branch=forked_repo_branch,
+                    gh=gh,
+                )
 
             # elif ADD_USER.search(text) or REMOVE_USER.search(text):
             #     if m := (ADD_USER.search(title) or ADD_USER.search(comment)):
@@ -882,7 +890,7 @@ def issue_comment(
                             I've {} as requested, but nothing actually changed.
                             """).format(comment_msg)
                 app_issue.create_comment(message)
-                if to_close and not issue_has_attached_prs:
+                if to_close:
                     app_issue.edit(state="closed")
 
 
