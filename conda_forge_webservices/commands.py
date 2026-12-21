@@ -597,6 +597,7 @@ def issue_comment(
             do_convert_v1 = False
             extra_msg = ""
             push_branch_to_origin = True
+            made_branch_via_api = False
             # if ADD_NOARCH_MSG.search(text):
             #     pr_title = "chore: Add noarch: python"
             #     comment_msg = "made the recipe `noarch: python`"
@@ -651,6 +652,7 @@ def issue_comment(
                 extra_msg = "\n\nMerge this PR to enable bot automerging.\n"
                 push_branch_to_origin = False
 
+                made_branch_via_api = True
                 forked_user_gh_repo = gh.get_repo(f"{forked_user}/{repo_name}")
                 changed_anything |= add_bot_automerge(
                     gh_repo=app_repo,
@@ -668,6 +670,7 @@ def issue_comment(
                 extra_msg = "\n\nMerge this PR to disable bot automerging.\n"
                 push_branch_to_origin = False
 
+                made_branch_via_api = True
                 forked_user_gh_repo = gh.get_repo(f"{forked_user}/{repo_name}")
                 changed_anything |= remove_bot_automerge(
                     gh_repo=app_repo,
@@ -833,7 +836,17 @@ def issue_comment(
                             """)  # ruff: ignore[line-too-long]
 
                         pr.create_issue_comment(message)
-            else:
+            else:  # else for if changed_anything
+                if made_branch_via_api:
+                    try:
+                        forked_user_gh_repo = gh.get_repo(f"{forked_user}/{repo_name}")
+                        ref = forked_user_gh_repo.get_git_ref(
+                            f"heads/{forked_repo_branch}"
+                        )
+                        ref.delete()
+                    except github.UnknownObjectException:
+                        pass
+
                 if err_msg:
                     message = textwrap.dedent("""
                             Hi! This is the friendly automated conda-forge-webservice.
@@ -1168,23 +1181,12 @@ def _make_branch_via_api(gh_repo, branch, default_branch, gh):
             ref=f"refs/heads/{branch}",
             sha=base_branch.commit.sha,
         )
-        branch_is_new = True
     except github.GithubException as e:
         # this block of code was generated via AI
         if e.status == 422 and e.data.get("message") == "Reference already exists":
-            branch_is_new = False
+            pass
         else:
             raise
-
-    return branch_is_new
-
-
-def _delete_branch_via_api(gh_repo, branch):
-    try:
-        ref = gh_repo.get_git_ref(f"heads/{branch}")
-        ref.delete()
-    except github.UnknownObjectException:
-        pass
 
 
 def _get_cf_yml_contents_and_sha(gh_repo, ref):
@@ -1204,7 +1206,7 @@ def _get_cf_yml_contents_and_sha(gh_repo, ref):
 def _process_bot_automerge(*, gh_repo, pr_gh_repo, action, branch, gh):
     yaml = _get_yaml_parser()
 
-    branch_is_new = _make_branch_via_api(pr_gh_repo, branch, gh_repo.default_branch, gh)
+    _make_branch_via_api(pr_gh_repo, branch, gh_repo.default_branch, gh)
     cf_yml, sha = _get_cf_yml_contents_and_sha(pr_gh_repo, branch)
     if cf_yml is None:
         cfg = {}
@@ -1215,8 +1217,6 @@ def _process_bot_automerge(*, gh_repo, pr_gh_repo, action, branch, gh):
     if action == "add":
         if current_automerge_value:
             # already have it
-            if branch_is_new:
-                _delete_branch_via_api(pr_gh_repo, branch)
             return False
 
         # add to conda-forge.yml
@@ -1230,8 +1230,6 @@ def _process_bot_automerge(*, gh_repo, pr_gh_repo, action, branch, gh):
     elif action == "remove":
         if not current_automerge_value:
             # already disabled
-            if branch_is_new:
-                _delete_branch_via_api(pr_gh_repo, branch)
             return False
 
         # remove it from conda-forge.yml
