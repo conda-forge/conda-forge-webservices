@@ -33,7 +33,6 @@ from conda_forge_webservices.tokens import (
 )
 
 LOGGER = logging.getLogger("conda_forge_webservices.commands")
-NUM_GIT_CLONE_TRIES = 10
 NUM_GH_API_TRIES = 10
 
 pre = r"@conda-forge-(admin|linter)\s*[,:]?\s*"
@@ -571,6 +570,7 @@ def issue_comment(
         do_convert_v1 = False
         extra_msg = ""
         forked_user_gh_repo = None
+        pr = None
         try:
             forked_user_gh_repo, forked_user = make_admin_feedstock_branch_via_api(
                 gh, org_name, repo_name, default_branch, forked_repo_branch
@@ -852,12 +852,18 @@ def issue_comment(
                 if to_close:
                     app_issue.edit(state="closed")
         finally:
-            if not changed_anything and forked_user_gh_repo is not None:
+            if pr is None and forked_user_gh_repo is not None:
                 try:
-                    ref = forked_user_gh_repo.get_git_ref(f"heads/{forked_repo_branch}")
-                    ref.delete()
-                except github.UnknownObjectException:
-                    pass
+                    forked_user_gh_repo.get_git_ref(
+                        f"heads/{forked_repo_branch}"
+                    ).delete()
+                except github.GithubException:
+                    LOGGER.warning(
+                        "could not delete branch '%s' of '%s'",
+                        forked_repo_branch,
+                        forked_user_gh_repo.full_name,
+                        exc_info=True,
+                    )
 
 
 def _sync_default_branch(
@@ -906,11 +912,13 @@ def make_admin_feedstock_branch_via_api(
     forked_user = forked_user_gh.login
 
     # make the fork if it does not exist
+    made_fork = False
     try:
         forked_user_repo = gh.get_repo(f"{forked_user}/{repo_name}")
     except github.GithubException as e:
         _test_and_raise_besides_file_not_exists(e)
 
+        made_fork = True
         forked_user_gh.create_fork(gh.get_repo(f"{org_name}/{repo_name}"))
         # we have to wait since the call above is async
         for i in range(NUM_GH_API_TRIES):
@@ -941,10 +949,19 @@ def make_admin_feedstock_branch_via_api(
     else:
         sha = start_point
 
-    forked_user_repo.create_git_ref(
-        ref=f"refs/heads/{branch_name}",
-        sha=sha,
-    )
+    # retry loop suggested by AI
+    num_tries = NUM_GH_API_TRIES if made_fork else 1
+    for i in range(num_tries):
+        try:
+            forked_user_repo.create_git_ref(
+                ref=f"refs/heads/{branch_name}",
+                sha=sha,
+            )
+            break
+        except github.GithubException:
+            if i == num_tries - 1:
+                raise
+            time.sleep(0.050 * 2**i)
 
     return forked_user_repo, forked_user
 

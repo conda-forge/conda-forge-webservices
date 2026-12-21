@@ -16,6 +16,7 @@ from conda_forge_webservices.commands import (
     add_user,
     remove_user,
     _determine_recipe_path,
+    make_admin_feedstock_branch_via_api,
 )
 
 
@@ -829,3 +830,74 @@ def test_a_command_asks_for_the_newest_version(
     issue_comment(title="hi", comment="@conda-forge-admin, please update version")
 
     assert update_version.call_args.args[2] is None
+
+
+# tests made by AI
+@mock.patch("conda_forge_webservices.commands.github.Github")
+@mock.patch("conda_forge_webservices.commands.get_gh_client")
+def test_the_branch_is_deleted_if_no_pull_request_is_opened(
+    gh_app, gh, set_dummy_gh_token
+):
+    repo = gh.return_value.get_repo.return_value
+    repo.default_branch = "main"
+    repo.create_pull.side_effect = github.GithubException(422, {"message": "no"}, {})
+    # a failed clean up does not hide the error
+    delete = repo.get_git_ref.return_value.delete
+    delete.side_effect = github.GithubException(500, {"message": "delete"}, {})
+
+    with pytest.raises(github.GithubException) as e:
+        issue_comment(title="hi", comment="@conda-forge-admin, please rerender")
+
+    assert e.value.status == 422
+    delete.assert_called_once()
+
+
+def _fork(gh):
+    fork = mock.MagicMock()
+    fork.default_branch = "main"
+    fork.parent.get_branch.return_value.commit.sha = "upstream-sha"
+    gh.get_user.return_value.login = "conda-forge-admin"
+    return fork
+
+
+@pytest.mark.parametrize(
+    "start_point,sha", [(None, "upstream-sha"), ("other-sha", "other-sha")]
+)
+def test_make_admin_feedstock_branch(start_point, sha):
+    gh = mock.MagicMock()
+    fork = _fork(gh)
+    gh.get_repo.return_value = fork
+
+    assert make_admin_feedstock_branch_via_api(
+        gh, "conda-forge", "foo-feedstock", "main", "br", start_point=start_point
+    ) == (fork, "conda-forge-admin")
+    fork.create_git_ref.assert_called_once_with(ref="refs/heads/br", sha=sha)
+
+
+@mock.patch("conda_forge_webservices.commands.time.sleep")
+def test_make_admin_feedstock_branch_waits_for_a_new_fork(sleep):
+    gh = mock.MagicMock()
+    fork = _fork(gh)
+    not_found = github.UnknownObjectException(404, {"message": "Not Found"}, {})
+    gh.get_repo.side_effect = [not_found, mock.MagicMock(), fork]
+    not_ready = github.GithubException(409, {"message": "Repository is empty"}, {})
+    fork.create_git_ref.side_effect = [not_ready, not_ready, None]
+
+    make_admin_feedstock_branch_via_api(
+        gh, "conda-forge", "foo-feedstock", "main", "br"
+    )
+    assert fork.create_git_ref.call_count == 3
+
+
+@mock.patch("conda_forge_webservices.commands.time.sleep")
+def test_make_admin_feedstock_branch_does_not_retry_an_old_fork(sleep):
+    gh = mock.MagicMock()
+    fork = _fork(gh)
+    gh.get_repo.return_value = fork
+    fork.create_git_ref.side_effect = github.GithubException(422, {}, {})
+
+    with pytest.raises(github.GithubException):
+        make_admin_feedstock_branch_via_api(
+            gh, "conda-forge", "foo-feedstock", "main", "br"
+        )
+    fork.create_git_ref.assert_called_once()
