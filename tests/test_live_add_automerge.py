@@ -40,7 +40,8 @@ def test_live_add_automerge(skip_if_no_tokens):
         assert "automerge" not in bot
 
         # the repeat command here should not raise
-        assert remove_bot_automerge(
+        # and should be a noop
+        assert not remove_bot_automerge(
             gh_repo=gh_repo,
             pr_gh_repo=pr_gh_repo,
             branch=del_branch,
