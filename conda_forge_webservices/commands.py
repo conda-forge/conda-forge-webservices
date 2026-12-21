@@ -1161,8 +1161,7 @@ def _make_branch_via_api(gh_repo, branch, default_branch, gh):
             gh,
         )
 
-    gh_repo.merge_upstream(gh_repo.default_branch)
-    base_branch = gh_repo.get_branch(gh_repo.default_branch)
+    base_branch = gh_repo.parent.get_branch(default_branch)
 
     gh_repo.create_git_ref(
         ref=f"refs/heads/{branch}",
