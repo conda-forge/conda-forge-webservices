@@ -636,6 +636,7 @@ def issue_comment(
             extra_msg = ""
             push_branch_to_origin = True
             made_branch_via_api = False
+            add_remove_automerge_error = False
             # if ADD_NOARCH_MSG.search(text):
             #     pr_title = "chore: Add noarch: python"
             #     comment_msg = "made the recipe `noarch: python`"
@@ -692,12 +693,16 @@ def issue_comment(
 
                 made_branch_via_api = True
                 forked_user_gh_repo = gh.get_repo(f"{forked_user}/{repo_name}")
-                changed_anything |= add_bot_automerge(
-                    gh_repo=app_repo,
-                    pr_gh_repo=forked_user_gh_repo,
-                    branch=forked_repo_branch,
-                    gh=gh,
-                )
+                try:
+                    changed_anything |= add_bot_automerge(
+                        gh_repo=app_repo,
+                        pr_gh_repo=forked_user_gh_repo,
+                        branch=forked_repo_branch,
+                        gh=gh,
+                    )
+                except RuntimeError:
+                    add_remove_automerge_error = True
+                    err_msg = "found a misformatted conda-forge.yml"
             elif REMOVE_BOT_AUTOMERGE.search(text):
                 pr_title = (
                     "[ci skip] [cf admin skip] ***NO_CI*** removing bot automerge"
@@ -710,12 +715,16 @@ def issue_comment(
 
                 made_branch_via_api = True
                 forked_user_gh_repo = gh.get_repo(f"{forked_user}/{repo_name}")
-                changed_anything |= remove_bot_automerge(
-                    gh_repo=app_repo,
-                    pr_gh_repo=forked_user_gh_repo,
-                    branch=forked_repo_branch,
-                    gh=gh,
-                )
+                try:
+                    changed_anything |= remove_bot_automerge(
+                        gh_repo=app_repo,
+                        pr_gh_repo=forked_user_gh_repo,
+                        branch=forked_repo_branch,
+                        gh=gh,
+                    )
+                except RuntimeError:
+                    add_remove_automerge_error = True
+                    err_msg = "found a misformatted conda-forge.yml"
 
             # elif ADD_USER.search(text) or REMOVE_USER.search(text):
             #     if m := (ADD_USER.search(title) or ADD_USER.search(comment)):
@@ -775,7 +784,7 @@ def issue_comment(
             #                 )
             #                 changed_anything |= handled_user
 
-            if changed_anything:
+            if changed_anything and not add_remove_automerge_error:
                 pr_message = textwrap.dedent("""
                         Hi! This is the friendly automated conda-forge-webservice.
 
