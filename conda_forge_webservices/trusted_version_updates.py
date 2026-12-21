@@ -418,7 +418,7 @@ def open_version_update_pr(request: Authorized) -> dict[str, Any]:
         branch_name,
         start_point=request.sha,
     )
-    make_rerender_dummy_commit_via_api(forked_user_gh_repo, branch_name)
+    make_rerender_dummy_commit_via_api(forked_user_gh_repo, branch_name, skip_ci=True)
     pr = open_admin_pr(
         repo,
         None,

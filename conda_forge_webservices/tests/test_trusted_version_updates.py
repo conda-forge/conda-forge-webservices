@@ -607,7 +607,7 @@ def opening(monkeypatch):
         seen["open_admin_pr"] = kwargs
         return seen["pr"]
 
-    def _dummy(git_repo, branch, skip_ci):
+    def _dummy(git_repo, branch, skip_ci=False):
         seen["skip_ci"] = skip_ci
 
     monkeypatch.setenv("GH_TOKEN", "conda-forge-admin's token")
