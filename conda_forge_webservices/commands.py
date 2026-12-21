@@ -1,4 +1,4 @@
-from git import GitCommandError, Repo, Actor
+from git import GitCommandError, Actor
 import github
 import io
 import os
@@ -164,27 +164,6 @@ def add_reaction(
             LOGGER.info("add_reaction failed", exc_info=exc)
         else:
             raise exc
-
-
-def _attempt_git_clone(repo_url, feedstock_dir, pr_branch=None):
-    for git_try_num in range(NUM_GIT_CLONE_TRIES):
-        try:
-            if pr_branch is not None:
-                repo = Repo.clone_from(
-                    repo_url, feedstock_dir, branch=pr_branch, depth=1
-                )
-            else:
-                repo = Repo.clone_from(
-                    repo_url, feedstock_dir, branch=pr_branch, depth=1
-                )
-        except Exception as git_try_err:
-            if git_try_num == NUM_GIT_CLONE_TRIES - 1:
-                raise git_try_err
-        else:
-            time.sleep(0.050 * 2**git_try_num)
-            break
-
-    return repo
 
 
 def pr_comment(org_name, repo_name, issue_num, comment, comment_id=None, actor=None):
