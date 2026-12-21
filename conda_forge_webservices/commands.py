@@ -603,6 +603,7 @@ def issue_comment(
             git_repo,
             forked_user,
         ):
+            issue_has_attached_prs = _issue_has_attached_prs(app_issue)
             err_msg = None
             changed_anything = False
             check_bump_build = True
@@ -658,9 +659,7 @@ def issue_comment(
 
                 do_version_update = True
                 changed_anything |= make_rerender_dummy_commit(git_repo)
-            elif ADD_BOT_AUTOMERGE.search(text) and not _issue_has_attached_prs(
-                app_issue
-            ):
+            elif ADD_BOT_AUTOMERGE.search(text):
                 pr_title = "[ci skip] [cf admin skip] ***NO_CI*** adding bot automerge"
                 comment_msg = "added bot automerge"
                 to_close = ADD_BOT_AUTOMERGE.search(title)
@@ -668,17 +667,16 @@ def issue_comment(
                 extra_msg = "\n\nMerge this PR to enable bot automerging.\n"
                 push_branch_to_origin = False
 
-                made_branch_via_api = True
-                forked_user_gh_repo = gh.get_repo(f"{forked_user}/{repo_name}")
-                changed_anything |= add_bot_automerge(
-                    gh_repo=app_repo,
-                    pr_gh_repo=forked_user_gh_repo,
-                    branch=forked_repo_branch,
-                    gh=gh,
-                )
-            elif REMOVE_BOT_AUTOMERGE.search(text) and not _issue_has_attached_prs(
-                app_issue
-            ):
+                if not issue_has_attached_prs:
+                    made_branch_via_api = True
+                    forked_user_gh_repo = gh.get_repo(f"{forked_user}/{repo_name}")
+                    changed_anything |= add_bot_automerge(
+                        gh_repo=app_repo,
+                        pr_gh_repo=forked_user_gh_repo,
+                        branch=forked_repo_branch,
+                        gh=gh,
+                    )
+            elif REMOVE_BOT_AUTOMERGE.search(text):
                 pr_title = (
                     "[ci skip] [cf admin skip] ***NO_CI*** removing bot automerge"
                 )
@@ -688,14 +686,15 @@ def issue_comment(
                 extra_msg = "\n\nMerge this PR to disable bot automerging.\n"
                 push_branch_to_origin = False
 
-                made_branch_via_api = True
-                forked_user_gh_repo = gh.get_repo(f"{forked_user}/{repo_name}")
-                changed_anything |= remove_bot_automerge(
-                    gh_repo=app_repo,
-                    pr_gh_repo=forked_user_gh_repo,
-                    branch=forked_repo_branch,
-                    gh=gh,
-                )
+                if not issue_has_attached_prs:
+                    made_branch_via_api = True
+                    forked_user_gh_repo = gh.get_repo(f"{forked_user}/{repo_name}")
+                    changed_anything |= remove_bot_automerge(
+                        gh_repo=app_repo,
+                        pr_gh_repo=forked_user_gh_repo,
+                        branch=forked_repo_branch,
+                        gh=gh,
+                    )
 
             # elif ADD_USER.search(text) or REMOVE_USER.search(text):
             #     if m := (ADD_USER.search(title) or ADD_USER.search(comment)):
@@ -878,7 +877,7 @@ def issue_comment(
                             I've {} as requested, but nothing actually changed.
                             """).format(comment_msg)
                 app_issue.create_comment(message)
-                if to_close:
+                if to_close and not issue_has_attached_prs:
                     app_issue.edit(state="closed")
 
 
