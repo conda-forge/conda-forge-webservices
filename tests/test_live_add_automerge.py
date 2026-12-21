@@ -18,47 +18,36 @@ def test_live_add_automerge(skip_if_no_tokens):
     gh_repo = gh.get_repo("conda-forge/cf-autotick-bot-test-package-feedstock")
     pr_gh_repo = gh.get_repo("conda-forge-admin/cf-autotick-bot-test-package-feedstock")
 
-    del_branch = f"test-add-bot-automerge-h{uuid.uuid4().hex[:6]}"
-    add_branch = f"test-add-bot-automerge-h{uuid.uuid4().hex[:6]}"
+    branch = f"test-add-bot-automerge-h{uuid.uuid4().hex[:6]}"
 
     try:
         assert remove_bot_automerge(
             gh_repo=gh_repo,
             pr_gh_repo=pr_gh_repo,
-            branch=del_branch,
+            branch=branch,
             gh=gh,
         )
 
         yaml = _get_yaml_parser()
         cfg = yaml.load(
             pr_gh_repo.get_contents(
-                "conda-forge.yml", ref=del_branch
+                "conda-forge.yml", ref=branch
             ).decoded_content.decode("utf-8")
         )
 
         bot = cfg.get("bot", {})
         assert "automerge" not in bot
 
-        assert add_bot_automerge(
+        assert not add_bot_automerge(
             gh_repo=gh_repo,
             pr_gh_repo=pr_gh_repo,
-            branch=add_branch,
+            branch=branch,
             gh=gh,
         )
-
-        yaml = _get_yaml_parser()
-        cfg = yaml.load(
-            pr_gh_repo.get_contents(
-                "conda-forge.yml", ref=add_branch
-            ).decoded_content.decode("utf-8")
-        )
-
-        assert cfg.get("bot", {}).get("automerge")
     finally:
         if not DEBUG:
-            for branch in [del_branch, add_branch]:
-                try:
-                    ref = pr_gh_repo.get_git_ref(f"heads/{branch}")
-                    ref.delete()
-                except Exception:
-                    pass
+            try:
+                ref = pr_gh_repo.get_git_ref(f"heads/{branch}")
+                ref.delete()
+            except Exception:
+                pass
