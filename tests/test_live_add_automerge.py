@@ -9,11 +9,7 @@ from conda_forge_webservices.commands import (
 )
 from flaky import flaky
 
-TEST_BASE_BRANCH = "automerge-live-test-base-branch"
-TEST_HEAD_BRANCH = f"automerge-live-test-head-branch-h{uuid.uuid4().hex[:6]}"
-DEBUG = False
-
-WAIT_TIME = 720  # seconds
+DEBUG = True
 
 
 @flaky
