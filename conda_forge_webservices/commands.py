@@ -1183,7 +1183,7 @@ def _delete_branch_via_api(gh_repo, branch):
     try:
         ref = gh_repo.get_git_ref(f"heads/{branch}")
         ref.delete()
-    except Exception:
+    except github.UnknownObjectException:
         pass
 
 
