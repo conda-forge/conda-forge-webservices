@@ -1177,17 +1177,10 @@ def _make_branch_via_api(gh_repo, branch, default_branch, gh):
 
     base_branch = gh_repo.parent.get_branch(default_branch)
 
-    try:
-        gh_repo.create_git_ref(
-            ref=f"refs/heads/{branch}",
-            sha=base_branch.commit.sha,
-        )
-    except github.GithubException as e:
-        # this block of code was generated via AI
-        if e.status == 422 and e.data.get("message") == "Reference already exists":
-            pass
-        else:
-            raise
+    gh_repo.create_git_ref(
+        ref=f"refs/heads/{branch}",
+        sha=base_branch.commit.sha,
+    )
 
 
 def _get_cf_yml_contents_and_sha(gh_repo, ref):
