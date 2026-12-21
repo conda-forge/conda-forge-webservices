@@ -1272,7 +1272,7 @@ def make_rerender_dummy_commit_via_api(gh_repo, branch_name, skip_ci=False):
 
     # code from AI
     branch = gh_repo.get_branch(branch_name)
-    parent = branch.commit
+    parent = branch.commit.commit
     tree = parent.commit.tree
 
     new_commit = gh_repo.create_git_commit(
