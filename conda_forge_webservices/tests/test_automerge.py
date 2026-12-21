@@ -7,6 +7,7 @@ import github
 import pytest
 
 from conda_forge_webservices.commands import (
+    BadCondaForgeYmlError,
     _get_yaml_parser,
     add_bot_automerge,
     remove_bot_automerge,
@@ -104,6 +105,7 @@ def test_automerge_remove_noop():
 @pytest.mark.parametrize(
     "src",
     [
+        "!$#$%#",
         "- a\n",
         "hello\n",
         "bot: true\n",
@@ -113,7 +115,7 @@ def test_automerge_remove_noop():
 )
 def test_automerge_bad_conda_forge_yml_raises_and_cleans_up(src):
     fork = _fork(src)
-    with pytest.raises(RuntimeError):
+    with pytest.raises(BadCondaForgeYmlError):
         _run(add_bot_automerge, fork)
     fork.update_file.assert_not_called()
 

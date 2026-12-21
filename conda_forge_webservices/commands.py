@@ -62,6 +62,10 @@ UPDATE_VERSION = re.compile(
 )
 
 
+class BadCondaForgeYmlError(Exception):
+    pass
+
+
 def _get_yaml_parser(typ="rt"):
     parser = YAML(typ=typ)
     parser.indent(mapping=2, sequence=4, offset=2)
@@ -700,7 +704,7 @@ def issue_comment(
                         branch=forked_repo_branch,
                         gh=gh,
                     )
-                except RuntimeError:
+                except BadCondaForgeYmlError:
                     comment_msg = "add bot automerge"
                     add_remove_automerge_error = True
                     err_msg = "found a misformatted conda-forge.yml"
@@ -724,7 +728,7 @@ def issue_comment(
                         branch=forked_repo_branch,
                         gh=gh,
                     )
-                except RuntimeError:
+                except BadCondaForgeYmlError:
                     comment_msg = "remove bot automerge"
                     add_remove_automerge_error = True
                     err_msg = "found a misformatted conda-forge.yml"
@@ -1238,7 +1242,7 @@ def _get_cf_yml_contents_and_sha(gh_repo, ref):
         resp = gh_repo.get_contents("conda-forge.yml", ref=ref)
         resp_type = "dir" if isinstance(resp, Sequence) else resp.type
         if resp_type != "file":
-            raise RuntimeError(
+            raise BadCondaForgeYmlError(
                 f"cannot update bot automerge for non-file "
                 f"conda-forge.yml: found type '{resp_type}'"
             )
@@ -1256,16 +1260,19 @@ def _process_bot_automerge(*, gh_repo, pr_gh_repo, action, branch, gh):
     if cf_yml is None:
         cfg = {}
     else:
-        cfg = yaml.load(cf_yml) or {}
+        try:
+            cfg = yaml.load(cf_yml) or {}
+        except Exception:
+            raise BadCondaForgeYmlError("Could not parse conda-forge.yml!")
 
     if not isinstance(cfg, Mapping):
-        raise RuntimeError("conda-forge.yml is not a mapping!")
+        raise BadCondaForgeYmlError("conda-forge.yml is not a mapping!")
 
     if "bot" in cfg and not isinstance(cfg["bot"], Mapping):
         if cfg["bot"] is None:
             cfg.pop("bot")
         else:
-            raise RuntimeError("conda-forge.yml bot section is not a mapping!")
+            raise BadCondaForgeYmlError("conda-forge.yml bot section is not a mapping!")
 
     current_automerge_value = cfg.get("bot", {}).get("automerge", False)
     if action == "add":
