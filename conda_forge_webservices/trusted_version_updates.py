@@ -18,9 +18,13 @@ import dataclasses
 import logging
 import os
 import re
+import shutil
 import subprocess
+import tempfile
 import threading
+import time
 import uuid
+from contextlib import contextmanager
 from typing import Any
 
 import cachetools
@@ -29,12 +33,17 @@ import requests
 import yaml
 from conda.exceptions import InvalidVersionSpec
 from conda.models.version import VersionOrder
+from git import Actor
 
 from conda_forge_webservices.commands import (
-    admin_feedstock_branch,
+    NUM_GH_API_TRIES,
+    _attempt_git_clone,
+    _sync_default_branch,
     dispatch_version_update,
-    make_rerender_dummy_commit,
     open_admin_pr,
+)
+from conda_forge_webservices.tokens import (
+    get_app_token_for_webservices_only,
 )
 from conda_forge_webservices.trusted_publishing import (
     GITHUB_ISSUER,
@@ -44,7 +53,11 @@ from conda_forge_webservices.trusted_publishing import (
     parse_publishers,
     verify_token,
 )
-from conda_forge_webservices.utils import TRUSTED_PUBLISHING_MARKER
+from conda_forge_webservices.utils import (
+    TRUSTED_PUBLISHING_MARKER,
+    _test_and_raise_besides_file_not_exists,
+    with_action_url,
+)
 
 LOGGER = logging.getLogger("conda_forge_webservices.trusted_version_updates")
 
@@ -393,6 +406,98 @@ def _requester(claims: dict[str, Any]) -> str:
             text += f" ([job]({claims['iss']}/{project}/-/jobs/{job}))"
 
     return text
+
+
+def make_rerender_dummy_commit(repo, skip_ci=False):
+    # add an empty commit
+    author = Actor(
+        "conda-forge-webservices[bot]",
+        "121827174+conda-forge-webservices[bot]@users.noreply.github.com",
+    )
+    message = "empty commit from conda-forge-webservices"
+    if skip_ci:
+        # the version update pushed after it runs CI
+        message = f"[ci skip] {message}"
+    repo.index.commit(
+        with_action_url(message),
+        author=author,
+    )
+    return True
+
+
+@contextmanager
+def admin_feedstock_branch(
+    gh, org_name, repo_name, default_branch, branch_name, start_point=None
+):
+    """Check out the bot's fork of a feedstock on a new branch cut from upstream.
+
+    Makes the fork and syncs its default branch if needed. Yields the clone and
+    the account owning it. `gh` has to be a real account rather than the app,
+    since only an account can hold a fork. `default_branch` has to be the
+    feedstock's real default branch, since the fork's is renamed to match it;
+    the new branch is cut from `start_point`, a commit, if given, and from
+    upstream's `default_branch` otherwise.
+    """
+    forked_user_gh = gh.get_user()
+    forked_user = forked_user_gh.login
+
+    # make the fork if it does not exist
+    try:
+        forked_user_repo = gh.get_repo(f"{forked_user}/{repo_name}")
+    except github.GithubException as e:
+        _test_and_raise_besides_file_not_exists(e)
+
+        forked_user_gh.create_fork(gh.get_repo(f"{org_name}/{repo_name}"))
+        # we have to wait since the call above is async
+        for i in range(NUM_GH_API_TRIES):
+            try:
+                forked_user_repo = gh.get_repo(f"{forked_user}/{repo_name}")
+                break
+            except Exception as e:
+                if i < 4:
+                    time.sleep(0.050 * 2**i)
+                    continue
+                else:
+                    raise e
+
+    tmp_dir = None
+    try:
+        tmp_dir = tempfile.mkdtemp("_recipe")
+
+        if forked_user_repo.default_branch != default_branch:
+            _sync_default_branch(
+                repo_name,
+                forked_user,
+                forked_user_repo.default_branch,
+                default_branch,
+                gh,
+            )
+
+        gh_token = get_app_token_for_webservices_only()
+        feedstock_dir = os.path.join(tmp_dir, repo_name)
+        repo_url = "https://x-access-token:{}@github.com/{}/{}.git".format(
+            os.environ["GH_TOKEN"], forked_user, repo_name
+        )
+        upstream_repo_url = (
+            f"https://x-access-token:{gh_token}@github.com/{org_name}/{repo_name}.git"
+        )
+
+        git_repo = _attempt_git_clone(repo_url, feedstock_dir, pr_branch=None)
+
+        upstream = git_repo.create_remote("upstream", upstream_repo_url)
+        upstream.fetch()
+        new_branch = git_repo.create_head(
+            branch_name,
+            start_point
+            if start_point is not None
+            else getattr(upstream.refs, default_branch),
+        )
+        new_branch.checkout()
+
+        yield git_repo, forked_user
+    finally:
+        if tmp_dir is not None:
+            shutil.rmtree(tmp_dir)
 
 
 def open_version_update_pr(request: Authorized) -> dict[str, Any]:

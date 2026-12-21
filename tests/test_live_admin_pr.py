@@ -12,9 +12,9 @@ from flaky import flaky
 from git import Actor
 
 from conda_forge_webservices.commands import (
-    admin_feedstock_branch,
     open_admin_pr,
 )
+from conda_forge_webservices.trusted_version_updates import admin_feedstock_branch
 
 REPO_OWNER = "conda-forge"
 REPO_NAME = "cf-autotick-bot-test-package-feedstock"

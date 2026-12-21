@@ -409,7 +409,7 @@ def test_pr_command_triggers(
 @mock.patch("conda_forge_webservices.commands.update_version")
 @mock.patch("conda_forge_webservices.commands.add_user")
 @mock.patch("conda_forge_webservices.commands.remove_user")
-@mock.patch("conda_forge_webservices.commands.make_rerender_dummy_commit")
+@mock.patch("conda_forge_webservices.commands.make_rerender_dummy_commit_via_api")
 @mock.patch("conda_forge_webservices.commands.add_bot_automerge")
 @mock.patch("conda_forge_webservices.commands.rerender")
 @mock.patch("conda_forge_webservices.commands.convert_v1")
