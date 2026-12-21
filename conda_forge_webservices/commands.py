@@ -12,7 +12,7 @@ from ruamel.yaml import YAML
 import requests
 from requests.exceptions import RequestException
 import logging
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from contextlib import contextmanager
 from typing import Literal
 
@@ -1203,10 +1203,11 @@ def _make_branch_via_api(gh_repo, branch, default_branch, gh):
 def _get_cf_yml_contents_and_sha(gh_repo, ref):
     try:
         resp = gh_repo.get_contents("conda-forge.yml", ref=ref)
-        if resp.type != "file":
+        resp_type = "dir" if isinstance(resp, Sequence) else resp.type
+        if resp_type != "file":
             raise RuntimeError(
                 f"cannot update bot automerge for non-file "
-                f"conda-forge.yml: found type '{resp.type}'"
+                f"conda-forge.yml: found type '{resp_type}'"
             )
         return resp.decoded_content.decode("utf-8"), resp.sha
     except github.GithubException as e:
@@ -1224,8 +1225,14 @@ def _process_bot_automerge(*, gh_repo, pr_gh_repo, action, branch, gh):
     else:
         cfg = yaml.load(cf_yml) or {}
 
+    if not isinstance(cfg, Mapping):
+        raise RuntimeError("conda-forge.yml is not a mapping!")
+
     if "bot" in cfg and not isinstance(cfg["bot"], Mapping):
-        cfg.pop("bot")
+        if cfg["bot"] is None:
+            cfg.pop("bot")
+        else:
+            raise RuntimeError("conda-forge.yml bot section is not a mapping!")
 
     current_automerge_value = cfg.get("bot", {}).get("automerge", False)
     if action == "add":
