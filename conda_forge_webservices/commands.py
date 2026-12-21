@@ -613,13 +613,13 @@ def issue_comment(
             app_issue.edit(state="closed")
         return
 
-    open_pr_num = _find_open_bot_pr_for_issue(app_issue, bot_login="conda-forge-admin")
-    if open_pr_num:
+    open_pr = _find_open_bot_pr_for_issue(app_issue, bot_login="conda-forge-admin")
+    if open_pr is not None:
         message = textwrap.dedent(
             f"""
             Hi! This is the friendly automated conda-forge-webservice.
 
-            I see this issue already has an open PR (#{open_pr_num}) from the webservices. Please put further commands in that PR directly.
+            I see this issue already has an open PR (#{open_pr.number}) from the webservices. Please put further commands in that PR directly.
             """  # ruff: ignore[line-too-long]
         )
         app_issue.create_comment(message)
