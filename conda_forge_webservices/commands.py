@@ -1172,6 +1172,11 @@ def _make_branch_via_api(gh_repo, branch, default_branch, gh):
 def _get_cf_yml_contents_and_sha(gh_repo, ref):
     try:
         resp = gh_repo.get_contents("conda-forge.yml", ref=ref)
+        if resp.type != "file":
+            raise RuntimeError(
+                f"cannot update bot automerge for non-file "
+                f"conda-forge.yml: found type '{resp.type}'"
+            )
         return resp.decoded_content.decode("utf-8"), resp.sha
     except github.GithubException as e:
         _test_and_raise_besides_file_not_exists(e)
