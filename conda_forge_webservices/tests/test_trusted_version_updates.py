@@ -591,19 +591,17 @@ def opening(monkeypatch):
             seen["repo"] = name
             return "upstream repo"
 
-    class _Branch:
-        def __init__(self, gh, org, name, default_branch, branch_name, start_point):
-            seen["admin_feedstock_branch"] = (
-                gh,
-                org,
-                name,
-                default_branch,
-                start_point,
-            )
-            seen["branch_name"] = branch_name
+    def _make_branch(self, gh, org, name, default_branch, branch_name, start_point):
+        seen["admin_feedstock_branch"] = (
+            gh,
+            org,
+            name,
+            default_branch,
+            start_point,
+        )
+        seen["branch_name"] = branch_name
 
-        def __call__(self):
-            return "gh repo", "conda-forge-admin"
+        return "gh repo", "conda-forge-admin"
 
     def _open(repo, git_repo, forked_user, branch_name, **kwargs):
         seen["open_admin_pr"] = kwargs
@@ -614,7 +612,7 @@ def opening(monkeypatch):
 
     monkeypatch.setenv("GH_TOKEN", "conda-forge-admin's token")
     monkeypatch.setattr(tvu.github, "Github", _UserGitHub)
-    monkeypatch.setattr(tvu, "make_admin_feedstock_branch_via_api", _Branch)
+    monkeypatch.setattr(tvu, "make_admin_feedstock_branch_via_api", _make_branch)
     monkeypatch.setattr(tvu, "open_admin_pr", _open)
     monkeypatch.setattr(tvu, "make_rerender_dummy_commit_via_api", _dummy)
     monkeypatch.setattr(tvu, "dispatch_version_update", lambda *a, **kw: RUN)
