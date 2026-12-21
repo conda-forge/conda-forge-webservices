@@ -418,9 +418,9 @@ def test_pr_command_triggers(
 @mock.patch("conda_forge_webservices.commands.update_team")
 @mock.patch("conda_forge_webservices.commands.github.Github")
 @mock.patch("conda_forge_webservices.commands.get_gh_client")
-@mock.patch("conda_forge_webservices.commands.Repo")
+@mock.patch("conda_forge_webservices.commands.make_admin_feedstock_branch_via_api")
 def test_issue_command_triggers(
-    git_repo,
+    admin_feedstock_branch,
     gh_app,
     gh,
     update_team,
@@ -460,6 +460,10 @@ def test_issue_command_triggers(
     else:
         raise ValueError(f"Unknown command: {command}")
 
+    pr_gh_repo = mock.MagicMock()
+    pr_user = mock.MagicMock()
+    admin_feedstock_branch.__enter__.return_value = (pr_gh_repo, pr_user)
+
     issue = gh_app.return_value.get_repo.return_value.get_issue.return_value
     repo = gh.return_value.get_repo.return_value
     gh.return_value.get_repo.return_value.default_branch = "main"
@@ -478,7 +482,7 @@ def test_issue_command_triggers(
         else:
             rerender_dummy_commit.assert_not_called()
         if command in (add_user, remove_user):
-            command.assert_called_with(git_repo.clone_from.return_value, "blah")
+            command.assert_called_with(pr_gh_repo, "blah")
 
         rerender_dummy_commit.reset_mock()
         rerender_dummy_commit.return_value = True
@@ -503,7 +507,7 @@ def test_issue_command_triggers(
         else:
             rerender_dummy_commit.assert_not_called()
         if command in (add_user, remove_user):
-            command.assert_called_with(git_repo.clone_from.return_value, "blah")
+            command.assert_called_with(pr_gh_repo, "blah")
 
         rerender_dummy_commit.reset_mock()
         rerender_dummy_commit.return_value = True
