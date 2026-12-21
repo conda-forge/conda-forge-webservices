@@ -495,27 +495,28 @@ def pr_detailed_comment(
 
 
 # generated via AI
-def _issue_has_attached_prs(issue):
+def _find_open_bot_pr_for_issue(issue, bot_login="conda-forge-admin"):
+    """Return an open PR the bot opened for this issue, or None."""
     for event in issue.get_timeline():
-        if event.event == "cross-referenced" and event.source and event.source.issue:
-            # In GitHub's API, PRs are returned as Issue objects with
-            # a pull_request attribute
-            if (
-                event.source.issue.pull_request is not None
-                and event.source.issue.state == "open"
-                and (
-                    event.source.issue.repository.full_name
-                    == issue.repository.full_name
-                )
-                and (
-                    event.source.issue.as_pull_request()
-                    .head.ref.split("/")[-1]
-                    .startswith("conda_forge_admin_")
-                )
-            ):
-                return True
-
-    return False
+        if event.event != "cross-referenced" or not event.source:
+            continue
+        src = event.source.issue
+        if src is None or src.pull_request is None or src.state != "open":
+            continue
+        if src.repository.full_name != issue.repository.full_name:
+            continue
+        # the author cannot be spoofed; this also skips the extra API call below
+        if src.user is None or src.user.login != bot_login:
+            continue
+        pr = src.as_pull_request()
+        head_repo = pr.head.repo  # None if the fork was deleted
+        if (
+            head_repo is not None
+            and head_repo.owner.login == bot_login
+            and pr.head.ref.startswith("conda_forge_admin_")
+        ):
+            return pr
+    return None
 
 
 def issue_comment(
@@ -612,12 +613,13 @@ def issue_comment(
             app_issue.edit(state="closed")
         return
 
-    if _issue_has_attached_prs(app_issue):
+    open_pr_num = _find_open_bot_pr_for_issue(app_issue, bot_login="conda-forge-admin")
+    if open_pr_num:
         message = textwrap.dedent(
-            """
+            f"""
             Hi! This is the friendly automated conda-forge-webservice.
 
-            I see this issue already has an open PR from the webservices. Please put further commands in that PR directly.
+            I see this issue already has an open PR (#{open_pr_num}) from the webservices. Please put further commands in that PR directly.
             """  # ruff: ignore[line-too-long]
         )
         app_issue.create_comment(message)
