@@ -1259,8 +1259,8 @@ def _process_bot_automerge(*, gh_repo, pr_gh_repo, action, branch, gh):
     else:
         try:
             cfg = yaml.load(cf_yml) or {}
-        except Exception:
-            raise BadCondaForgeYmlError("Could not parse conda-forge.yml!")
+        except Exception as e:
+            raise BadCondaForgeYmlError("Could not parse conda-forge.yml!") from e
 
     if not isinstance(cfg, Mapping):
         raise BadCondaForgeYmlError("conda-forge.yml is not a mapping!")
