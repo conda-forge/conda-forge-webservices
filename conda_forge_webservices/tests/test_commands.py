@@ -180,7 +180,6 @@ def set_dummy_gh_token():
         ),
     ],
 )
-@mock.patch("conda_forge_webservices.commands.get_app_token_for_webservices_only")
 @mock.patch("conda_forge_webservices.commands.add_bot_rerun_label")
 @mock.patch("conda_forge_webservices.commands.rerender")
 @mock.patch("conda_forge_webservices.commands.convert_v1")
@@ -196,7 +195,6 @@ def test_pr_command_triggers(
     convert_v1,
     rerender,
     add_bot_rerun_label,
-    get_app_token_for_webservices_only,
     command,
     on_sr,
     should,
@@ -403,7 +401,6 @@ def test_pr_command_triggers(
         ),
     ],
 )
-@mock.patch("conda_forge_webservices.commands.get_app_token_for_webservices_only")
 @mock.patch("conda_forge_webservices.commands.update_version")
 @mock.patch("conda_forge_webservices.commands.add_user")
 @mock.patch("conda_forge_webservices.commands.remove_user")
@@ -431,7 +428,6 @@ def test_issue_command_triggers(
     remove_user,
     add_user,
     update_version,
-    get_app_token_for_webservices_only,
     command,
     should,
     should_not,
@@ -525,21 +521,17 @@ def test_issue_command_triggers(
         issue.edit.assert_not_called()
 
 
-@mock.patch("conda_forge_webservices.commands.get_app_token_for_webservices_only")
 @mock.patch("conda_forge_webservices.commands.rerender")
 @mock.patch("conda_forge_webservices.commands.make_noarch")
 @mock.patch("conda_forge_webservices.commands.relint")
 @mock.patch("conda_forge_webservices.commands.update_team")
 @mock.patch("conda_forge_webservices.commands.get_gh_client")
-@mock.patch("conda_forge_webservices.commands.Repo")
 def test_rerender_failure(
-    repo,
     gh,
     update_team,
     relint,
     make_noarch,
     rerender,
-    get_app_token_for_webservices_only,
 ):
     rerender.side_effect = RequestException
 
@@ -559,7 +551,6 @@ def test_rerender_failure(
 
 
 @mock.patch("conda_forge_webservices.commands._sync_default_branch")
-@mock.patch("conda_forge_webservices.commands.get_app_token_for_webservices_only")
 @mock.patch("conda_forge_webservices.commands.make_rerender_dummy_commit_via_api")
 @mock.patch("conda_forge_webservices.commands.update_version")
 @mock.patch("conda_forge_webservices.commands.make_noarch")
@@ -575,7 +566,6 @@ def test_update_version_failure(
     make_noarch,
     update_version,
     rrdc,
-    gatfwo,
     sdb,
     set_dummy_gh_token,
 ):
@@ -600,7 +590,6 @@ def test_update_version_failure(
 
 
 @mock.patch("conda_forge_webservices.commands._sync_default_branch")
-@mock.patch("conda_forge_webservices.commands.get_app_token_for_webservices_only")
 @mock.patch("conda_forge_webservices.commands.make_rerender_dummy_commit_via_api")
 @mock.patch("conda_forge_webservices.commands.convert_v1")
 @mock.patch("conda_forge_webservices.commands.make_noarch")
@@ -616,7 +605,6 @@ def test_convert_to_v1_failure(
     make_noarch,
     convert_v1,
     rrdc,
-    gatfwo,
     sdb,
     set_dummy_gh_token,
 ):
@@ -727,7 +715,6 @@ def test_add_and_remove_user(pillow_feedstock):
     assert "- doesnotexist" not in _read_recipe_stripped_lines(pillow_feedstock)
 
 
-@mock.patch("conda_forge_webservices.commands.get_app_token_for_webservices_only")
 @mock.patch("conda_forge_webservices.commands.add_bot_rerun_label")
 @mock.patch("conda_forge_webservices.commands.rerender")
 @mock.patch("conda_forge_webservices.commands.convert_v1")
@@ -755,7 +742,6 @@ def test_pr_reply_to_invalid_command(
     convert_v1,
     rerender,
     add_bot_rerun_label,
-    get_app_token_for_webservices_only,
     comment_id: int | None,
     review_id: int | None,
     path: str,
@@ -825,7 +811,6 @@ def test_update_version_lets_the_updater_find_the_version(gh):
     assert inputs["requested_version"] == "null"
 
 
-@mock.patch("conda_forge_webservices.commands.get_app_token_for_webservices_only")
 @mock.patch("conda_forge_webservices.commands.update_version")
 @mock.patch("conda_forge_webservices.commands.make_rerender_dummy_commit_via_api")
 @mock.patch("conda_forge_webservices.commands.github.Github")
@@ -835,7 +820,6 @@ def test_a_command_asks_for_the_newest_version(
     gh,
     rerender_dummy_commit,
     update_version,
-    get_app_token_for_webservices_only,
     set_dummy_gh_token,
 ):
     update_version.return_value = False
