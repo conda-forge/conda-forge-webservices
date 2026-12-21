@@ -39,6 +39,14 @@ def test_live_add_automerge(skip_if_no_tokens):
         bot = cfg.get("bot", {})
         assert "automerge" not in bot
 
+        # the repeat command here should not raise
+        assert remove_bot_automerge(
+            gh_repo=gh_repo,
+            pr_gh_repo=pr_gh_repo,
+            branch=del_branch,
+            gh=gh,
+        )
+
         assert not add_bot_automerge(
             gh_repo=gh_repo,
             pr_gh_repo=pr_gh_repo,
