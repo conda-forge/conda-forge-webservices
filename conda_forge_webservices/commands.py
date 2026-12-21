@@ -48,10 +48,10 @@ UPDATE_TEAM_MSG = re.compile(pre + "(please )?(update|refresh) (the )?team", re.
 CONVERT_V1_MSG = re.compile(pre + "(please )?convert (feedstock |recipe )?to v1", re.I)
 PING_TEAM = re.compile(pre + r"(please )?ping (?P<team>\S+)", re.I)
 RERUN_BOT = re.compile(pre + "(please )?rerun (the )?bot", re.I)
-# ADD_BOT_AUTOMERGE = re.compile(pre + "(please )?(add|enable) bot auto-?merge", re.I)
-# REMOVE_BOT_AUTOMERGE = re.compile(
-#     pre + "(please )?(remove|delete|stop|disable) bot auto-?merge", re.I
-# )
+ADD_BOT_AUTOMERGE = re.compile(pre + "(please )?(add|enable) bot auto-?merge", re.I)
+REMOVE_BOT_AUTOMERGE = re.compile(
+    pre + "(please )?(remove|delete|stop|disable) bot auto-?merge", re.I
+)
 # ADD_USER = re.compile(pre + r"(please )?add user @(?P<user>\S+)$", re.I)
 # REMOVE_USER = re.compile(pre + r"(please )?remove user @(?P<user>\S+)$", re.I)
 UPDATE_VERSION = re.compile(
@@ -514,20 +514,20 @@ def issue_comment(
         # ADD_NOARCH_MSG,
         RERENDER_MSG,
         CONVERT_V1_MSG,
-        # ADD_BOT_AUTOMERGE,
+        ADD_BOT_AUTOMERGE,
         # ADD_USER,
         # REMOVE_USER,
-        # REMOVE_BOT_AUTOMERGE,
+        REMOVE_BOT_AUTOMERGE,
         UPDATE_VERSION,
     ]
     send_pr_commands = [
         # ADD_NOARCH_MSG,
         RERENDER_MSG,
         CONVERT_V1_MSG,
-        # ADD_BOT_AUTOMERGE,
+        ADD_BOT_AUTOMERGE,
         # ADD_USER,
         # REMOVE_USER,
-        # REMOVE_BOT_AUTOMERGE,
+        REMOVE_BOT_AUTOMERGE,
         UPDATE_VERSION,
     ]
 
@@ -596,6 +596,7 @@ def issue_comment(
             do_version_update = False
             do_convert_v1 = False
             extra_msg = ""
+            push_branch_to_origin = True
             # if ADD_NOARCH_MSG.search(text):
             #     pr_title = "chore: Add noarch: python"
             #     comment_msg = "made the recipe `noarch: python`"
@@ -642,27 +643,35 @@ def issue_comment(
 
                 do_version_update = True
                 changed_anything |= make_rerender_dummy_commit(git_repo)
-            # elif ADD_BOT_AUTOMERGE.search(text):
-            #     pr_title = (
-            #         "[ci skip] [cf admin skip] "
-            #         "***NO_CI*** adding bot automerge"
-            #     )
-            #     comment_msg = "added bot automerge"
-            #     to_close = ADD_BOT_AUTOMERGE.search(title)
-            #     check_bump_build = False
-            #     extra_msg = "\n\nMerge this PR to enable bot automerging.\n"
+            elif ADD_BOT_AUTOMERGE.search(text):
+                pr_title = "[ci skip] [cf admin skip] ***NO_CI*** adding bot automerge"
+                comment_msg = "added bot automerge"
+                to_close = ADD_BOT_AUTOMERGE.search(title)
+                check_bump_build = False
+                extra_msg = "\n\nMerge this PR to enable bot automerging.\n"
+                push_branch_to_origin = False
 
-            #     changed_anything |= add_bot_automerge(git_repo)
-            # elif REMOVE_BOT_AUTOMERGE.search(text):
-            #     pr_title = (
-            #         "[ci skip] [cf admin skip] ***NO_CI*** removing bot automerge"
-            #     )
-            #     comment_msg = "removing bot automerge"
-            #     to_close = REMOVE_BOT_AUTOMERGE.search(title)
-            #     check_bump_build = False
-            #     extra_msg = "\n\nMerge this PR to disable bot automerging.\n"
+                forked_user_gh_repo = gh.get_repo(f"{forked_user}/{repo_name}")
+                _make_branch_via_api(forked_user_gh_repo, forked_repo_branch)
+                changed_anything |= add_bot_automerge(
+                    forked_user_gh_repo, forked_repo_branch
+                )
+            elif REMOVE_BOT_AUTOMERGE.search(text):
+                pr_title = (
+                    "[ci skip] [cf admin skip] ***NO_CI*** removing bot automerge"
+                )
+                comment_msg = "removing bot automerge"
+                to_close = REMOVE_BOT_AUTOMERGE.search(title)
+                check_bump_build = False
+                extra_msg = "\n\nMerge this PR to disable bot automerging.\n"
+                push_branch_to_origin = False
 
-            #     changed_anything |= remove_bot_automerge(git_repo)
+                forked_user_gh_repo = gh.get_repo(f"{forked_user}/{repo_name}")
+                _make_branch_via_api(forked_user_gh_repo, forked_repo_branch)
+                changed_anything |= remove_bot_automerge(
+                    forked_user_gh_repo, forked_repo_branch
+                )
+
             # elif ADD_USER.search(text) or REMOVE_USER.search(text):
             #     if m := (ADD_USER.search(title) or ADD_USER.search(comment)):
             #         verb, past_verb, gerund = "add", "added", "adding"
@@ -746,6 +755,7 @@ def issue_comment(
                     title=pr_title,
                     body=pr_message,
                     draft=do_rerender or do_version_update,
+                    push_branch_to_origin=push_branch_to_origin,
                 )
 
                 message = textwrap.dedent("""
@@ -950,10 +960,20 @@ def admin_feedstock_branch(
 
 
 def open_admin_pr(
-    repo, git_repo, forked_user, branch_name, *, base, title, body, draft
+    repo,
+    git_repo,
+    forked_user,
+    branch_name,
+    *,
+    base,
+    title,
+    body,
+    draft,
+    push_branch_to_origin,
 ):
     """Push a branch made by admin_feedstock_branch and open its pull request."""
-    git_repo.git.push("origin", branch_name)
+    if push_branch_to_origin:
+        git_repo.git.push("origin", branch_name)
     return repo.create_pull(
         title=title,
         body=body,
@@ -1123,76 +1143,103 @@ def remove_user(repo, user):
     return _update_user(repo, user, action="remove")
 
 
-def add_bot_automerge(repo):
-    yaml = _get_yaml_parser()
+def _make_branch_via_api(gh_repo, branch):
+    # AI helped me with this one
+    base_branch = gh_repo.get_branch(gh_repo.default_branch)
 
-    cf_yml = os.path.join(repo.working_dir, "conda-forge.yml")
-    if os.path.exists(cf_yml):
-        with open(cf_yml) as fp:
-            cfg = yaml.load(fp)
-    else:
+    gh_repo.create_git_ref(
+        ref=f"refs/heads/{branch}",
+        sha=base_branch.commit.sha,
+    )
+
+
+def _yaml_safe_load(stream):
+    return YAML(typ="safe", pure=True).load(stream)
+
+
+def _yaml_safe_dumps(cfg):
+    f = io.StringIO()
+    YAML(typ="safe", pure=True).dump(cfg, f)
+    return f.getvalue()
+
+
+def _get_cf_yml_contents_and_sha(gh_repo, ref):
+    try:
+        resp = gh_repo.get_contents("conda-forge.yml", ref=ref)
+        return resp.decoded_content.decode("utf-8"), resp.sha
+    except github.GithubException as e:
+        _test_and_raise_besides_file_not_exists(e)
+        return None, None
+
+
+def _process_bot_automerge(gh_repo, *, action, branch):
+    cf_yml, sha = _get_cf_yml_contents_and_sha(gh_repo, branch)
+    if cf_yml is None:
         cfg = {}
+    else:
+        cfg = _yaml_safe_load(cf_yml)
 
     current_automerge_value = cfg.get("bot", {}).get("automerge", False)
-    if current_automerge_value:
-        # already have it
-        return False
+    if action == "add":
+        if current_automerge_value:
+            # already have it
+            return False
 
-    # add to conda-forge.yml
-    # we do it this way to make room
-    # for other keys in the future
-    if "bot" not in cfg:
-        cfg["bot"] = {}
-    cfg["bot"]["automerge"] = True
-    with open(cf_yml, "w") as fp:
-        yaml.dump(cfg, fp)
+        # add to conda-forge.yml
+        # we do it this way to make room
+        # for other keys in the future
+        if "bot" not in cfg:
+            cfg["bot"] = {}
+        cfg["bot"]["automerge"] = True
 
-    # now commit
-    repo.index.add([cf_yml])
-    author = Actor(
-        "conda-forge-webservices[bot]",
-        "121827174+conda-forge-webservices[bot]@users.noreply.github.com",
+        msg_action = "added"
+    elif action == "remove":
+        if not current_automerge_value:
+            # already disabled
+            return False
+
+        # remove it from conda-forge.yml
+        del cfg["bot"]["automerge"]
+        if len(cfg["bot"]) == 0:
+            del cfg["bot"]
+
+        msg_action = "removed"
+    else:
+        raise RuntimeError(
+            f"Did not recognize action '{action}' for processing bot automerge!"
+        )
+
+    cf_yml = _yaml_safe_dumps(cfg)
+
+    pth = "conda-forge.yml"
+    msg = with_action_url(
+        f"[ci skip] [cf admin skip] ***NO_CI*** {msg_action} bot automerge"
     )
-    repo.index.commit(
-        with_action_url("[ci skip] [cf admin skip] ***NO_CI*** added bot automerge"),
-        author=author,
-    )
+    if sha is None:
+        gh_repo.create_file(
+            pth,
+            msg,
+            cf_yml,
+            branch=branch,
+        )
+    else:
+        gh_repo.update_file(
+            pth,
+            msg,
+            cf_yml,
+            sha,
+            branch=branch,
+        )
+
     return True
 
 
-def remove_bot_automerge(repo):
-    yaml = _get_yaml_parser()
+def add_bot_automerge(gh_repo, branch):
+    return _process_bot_automerge(gh_repo, action="add", branch=branch)
 
-    cf_yml = os.path.join(repo.working_dir, "conda-forge.yml")
-    if os.path.exists(cf_yml):
-        with open(cf_yml) as fp:
-            cfg = yaml.load(fp)
-    else:
-        cfg = {}
 
-    current_automerge_value = cfg.get("bot", {}).get("automerge", False)
-    if not current_automerge_value:
-        # already disabled
-        return False
-
-    # remove it from conda-forge.yml
-    del cfg["bot"]["automerge"]
-    if len(cfg["bot"]) == 0:
-        del cfg["bot"]
-    with open(cf_yml, "w") as fp:
-        yaml.dump(cfg, fp)
-
-    # now commit
-    repo.index.add([cf_yml])
-    author = Actor(
-        "conda-forge-webservices[bot]",
-        "121827174+conda-forge-webservices[bot]@users.noreply.github.com",
-    )
-    repo.index.commit(
-        with_action_url("[ci skip] [cf admin skip] ***NO_CI*** removed bot automerge"),
-        author=author,
-    )
-    return True
+def remove_bot_automerge(gh_repo, branch):
+    return _process_bot_automerge(gh_repo, action="remove", branch=branch)
 
 
 def make_rerender_dummy_commit(repo, skip_ci=False):
