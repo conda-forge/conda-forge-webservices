@@ -7,7 +7,6 @@ import time
 import shutil
 import tempfile
 import textwrap
-import uuid
 from ruamel.yaml import YAML
 import requests
 from requests.exceptions import RequestException
@@ -1169,12 +1168,23 @@ def _make_branch_via_api(gh_repo, branch, default_branch, gh):
             ref=f"refs/heads/{branch}",
             sha=base_branch.commit.sha,
         )
+        branch_is_new = True
     except github.GithubException as e:
         # this block of code was generated via AI
         if e.status == 422 and e.data.get("message") == "Reference already exists":
-            pass
+            branch_is_new = False
         else:
             raise
+
+    return branch_is_new
+
+
+def _delete_branch_via_api(gh_repo, branch):
+    try:
+        ref = gh_repo.get_git_ref(f"heads/{branch}")
+        ref.delete()
+    except Exception:
+        pass
 
 
 def _get_cf_yml_contents_and_sha(gh_repo, ref):
@@ -1194,7 +1204,7 @@ def _get_cf_yml_contents_and_sha(gh_repo, ref):
 def _process_bot_automerge(*, gh_repo, pr_gh_repo, action, branch, gh):
     yaml = _get_yaml_parser()
 
-    _make_branch_via_api(pr_gh_repo, branch, gh_repo.default_branch, gh)
+    branch_is_new = _make_branch_via_api(pr_gh_repo, branch, gh_repo.default_branch, gh)
     cf_yml, sha = _get_cf_yml_contents_and_sha(pr_gh_repo, branch)
     if cf_yml is None:
         cfg = {}
@@ -1205,6 +1215,8 @@ def _process_bot_automerge(*, gh_repo, pr_gh_repo, action, branch, gh):
     if action == "add":
         if current_automerge_value:
             # already have it
+            if branch_is_new:
+                _delete_branch_via_api(pr_gh_repo, branch)
             return False
 
         # add to conda-forge.yml
@@ -1218,6 +1230,8 @@ def _process_bot_automerge(*, gh_repo, pr_gh_repo, action, branch, gh):
     elif action == "remove":
         if not current_automerge_value:
             # already disabled
+            if branch_is_new:
+                _delete_branch_via_api(pr_gh_repo, branch)
             return False
 
         # remove it from conda-forge.yml
