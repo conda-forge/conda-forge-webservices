@@ -290,6 +290,7 @@ jobs:
       - check
       - tests
       - docker-build
+      - live-tests-admin-pr
     concurrency:
       group: ${{ github.event.pull_request.head.repo.fork != 'true' && 'live-tests-rerender' || format('{0}-{1}', github.workflow, github.ref) }}
     steps:
@@ -408,6 +409,7 @@ jobs:
       - tests
       # the version updater it dispatches runs in the image this builds
       - docker-build
+      - live-tests-admin-pr
     permissions:
       # so the job can get an identity token to send to its own endpoint
       id-token: write
@@ -531,6 +533,7 @@ jobs:
       - check
       - tests
       - docker-build
+      - live-tests-admin-pr
     concurrency:
       group: ${{ github.event.pull_request.head.repo.fork != 'true' && 'live-tests-version-update' || format('{0}-{1}', github.workflow, github.ref) }}
     steps:
@@ -657,6 +660,7 @@ jobs:
       - tests
       - docker-build
       - live-tests-version-update
+      - live-tests-admin-pr
     concurrency:
       group: ${{ github.event.pull_request.head.repo.fork != 'true' && 'live-tests-convert-recipe-to-v1' || format('{0}-{1}', github.workflow, github.ref) }}
     steps:
