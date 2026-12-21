@@ -1254,13 +1254,13 @@ def _process_bot_automerge(*, gh_repo, pr_gh_repo, action, branch, gh):
     return True
 
 
-def add_bot_automerge(*, gh_repo, pr_gh_repo, branch, default_branch, gh):
+def add_bot_automerge(*, gh_repo, pr_gh_repo, branch, gh):
     return _process_bot_automerge(
         gh_repo=gh_repo, pr_gh_repo=pr_gh_repo, action="add", branch=branch, gh=gh
     )
 
 
-def remove_bot_automerge(*, gh_repo, pr_gh_repo, branch, default_branch, gh):
+def remove_bot_automerge(*, gh_repo, pr_gh_repo, branch, gh):
     return _process_bot_automerge(
         gh_repo=gh_repo, pr_gh_repo=pr_gh_repo, action="remove", branch=branch, gh=gh
     )
