@@ -4,8 +4,6 @@ import io
 import os
 import re
 import time
-import shutil
-import tempfile
 import textwrap
 import uuid
 from ruamel.yaml import YAML
@@ -31,7 +29,6 @@ from .utils import (
 )
 from ._version import __version__
 from conda_forge_webservices.tokens import (
-    get_app_token_for_webservices_only,
     get_gh_client,
 )
 
@@ -385,112 +382,96 @@ def pr_detailed_comment(
         repo = get_gh_client().get_repo(f"{org_name}/{repo_name}")
         add_reaction("rocket", repo, pr_num, comment_id, review_id)
 
-    tmp_dir = None
-    try:
-        tmp_dir = tempfile.mkdtemp("_recipe")
+    if LINT_MSG.search(comment):
+        relint(org_name, repo_name, pr_num)
 
-        gh_token = get_app_token_for_webservices_only()
-        feedstock_dir = os.path.join(tmp_dir, repo_name)
-        repo_url = (
-            f"https://x-access-token:{gh_token}@github.com/{pr_owner}/{pr_repo}.git"
+    changed_anything = False
+    expected_changes = []
+    if not is_staged_recipes:
+        do_noarch = do_rerender = do_convert_v1 = False
+        # if ADD_NOARCH_MSG.search(comment):
+        #     do_noarch = do_rerender = True
+        #     expected_changes.append("add noarch")
+        if RERENDER_MSG.search(comment):
+            do_rerender = True
+        if CONVERT_V1_MSG.search(comment):
+            do_convert_v1 = True
+
+        if do_noarch:
+            changed_anything |= make_noarch(repo)
+
+    message = None
+    if expected_changes:
+        if len(expected_changes) > 1:
+            expected_changes[-1] = "and " + expected_changes[-1]
+        joiner = ", " if len(expected_changes) > 2 else " "
+        changes_str = joiner.join(expected_changes)
+
+        if changed_anything:
+            try:
+                repo.remotes.origin.push()
+            except GitCommandError:
+                message = textwrap.dedent("""
+                    Hi! This is the friendly automated conda-forge-webservice.
+
+                    I tried to {} for you, but it looks like I wasn't able to push to the {} branch of {}/{}.
+                    Did you check the "Allow edits from maintainers" box?
+                    """).format(changes_str, pr_branch, pr_owner, pr_repo)  # ruff: ignore[line-too-long]
+                pull.create_issue_comment(message)
+        else:
+            message = textwrap.dedent("""
+                Hi! This is the friendly automated conda-forge-webservice.
+
+                I tried to {} for you, but it looks like there was nothing to do.
+                """).format(changes_str)
+
+    rerender_error = False
+    if not is_staged_recipes and do_rerender:
+        try:
+            rerender_error = rerender(org_name + "/" + repo_name, int(pr_num))
+        except RequestException:
+            rerender_error = True
+
+    if rerender_error:
+        doc_url = (
+            "https://conda-forge.org/docs/maintainer/updating_pkgs.html"
+            "#rerendering-with-conda-smithy-locally"
         )
+        if message is None:
+            message = textwrap.dedent("""
+                Hi! This is the friendly automated conda-forge-webservice.
+                """)
 
-        repo = _attempt_git_clone(repo_url, feedstock_dir, pr_branch=pr_branch)
+        message += textwrap.dedent("""
 
-        if LINT_MSG.search(comment):
-            relint(org_name, repo_name, pr_num)
+            I tried to rerender for you but ran into an issue with kicking GitHub Actions to do the rerender.
+            Please ping conda-forge/core for further assistance. You can also try [re-rendering locally]({}).
+            """).format(doc_url)  # ruff: ignore[line-too-long]
 
-        changed_anything = False
-        expected_changes = []
-        if not is_staged_recipes:
-            do_noarch = do_rerender = do_convert_v1 = False
-            # if ADD_NOARCH_MSG.search(comment):
-            #     do_noarch = do_rerender = True
-            #     expected_changes.append("add noarch")
-            if RERENDER_MSG.search(comment):
-                do_rerender = True
-            if CONVERT_V1_MSG.search(comment):
-                do_convert_v1 = True
+    convert_v1_error = False
+    if not is_staged_recipes and do_convert_v1:
+        try:
+            convert_v1_error = convert_v1(org_name + "/" + repo_name, int(pr_num))
+        except RequestException:
+            convert_v1_error = True
 
-            if do_noarch:
-                changed_anything |= make_noarch(repo)
+    if convert_v1_error:
+        if message is None:
+            message = textwrap.dedent("""
+                Hi! This is the friendly automated conda-forge-webservice.
+                """)
 
-        message = None
-        if expected_changes:
-            if len(expected_changes) > 1:
-                expected_changes[-1] = "and " + expected_changes[-1]
-            joiner = ", " if len(expected_changes) > 2 else " "
-            changes_str = joiner.join(expected_changes)
+        message += textwrap.dedent("""
 
-            if changed_anything:
-                try:
-                    repo.remotes.origin.push()
-                except GitCommandError:
-                    message = textwrap.dedent("""
-                        Hi! This is the friendly automated conda-forge-webservice.
+            I tried to convert the recipe to v1 for you but ran into an issue with kicking GitHub Actions.
+            Please ping conda-forge/core for further assistance.
+            """)  # ruff: ignore[line-too-long]
 
-                        I tried to {} for you, but it looks like I wasn't able to push to the {} branch of {}/{}.
-                        Did you check the "Allow edits from maintainers" box?
-                        """).format(changes_str, pr_branch, pr_owner, pr_repo)  # ruff: ignore[line-too-long]
-                    pull.create_issue_comment(message)
-            else:
-                message = textwrap.dedent("""
-                    Hi! This is the friendly automated conda-forge-webservice.
-
-                    I tried to {} for you, but it looks like there was nothing to do.
-                    """).format(changes_str)
-
-        rerender_error = False
-        if not is_staged_recipes and do_rerender:
-            try:
-                rerender_error = rerender(org_name + "/" + repo_name, int(pr_num))
-            except RequestException:
-                rerender_error = True
-
-        if rerender_error:
-            doc_url = (
-                "https://conda-forge.org/docs/maintainer/updating_pkgs.html"
-                "#rerendering-with-conda-smithy-locally"
-            )
-            if message is None:
-                message = textwrap.dedent("""
-                    Hi! This is the friendly automated conda-forge-webservice.
-                    """)
-
-            message += textwrap.dedent("""
-
-                I tried to rerender for you but ran into an issue with kicking GitHub Actions to do the rerender.
-                Please ping conda-forge/core for further assistance. You can also try [re-rendering locally]({}).
-                """).format(doc_url)  # ruff: ignore[line-too-long]
-
-        convert_v1_error = False
-        if not is_staged_recipes and do_convert_v1:
-            try:
-                convert_v1_error = convert_v1(org_name + "/" + repo_name, int(pr_num))
-            except RequestException:
-                convert_v1_error = True
-
-        if convert_v1_error:
-            if message is None:
-                message = textwrap.dedent("""
-                    Hi! This is the friendly automated conda-forge-webservice.
-                    """)
-
-            message += textwrap.dedent("""
-
-                I tried to convert the recipe to v1 for you but ran into an issue with kicking GitHub Actions.
-                Please ping conda-forge/core for further assistance.
-                """)  # ruff: ignore[line-too-long]
-
-        if message is not None:
-            gh = get_gh_client()
-            gh_repo = gh.get_repo(f"{org_name}/{repo_name}")
-            pull = gh_repo.get_pull(int(pr_num))
-            pull.create_issue_comment(message)
-
-    finally:
-        if tmp_dir is not None:
-            shutil.rmtree(tmp_dir)
+    if message is not None:
+        gh = get_gh_client()
+        gh_repo = gh.get_repo(f"{org_name}/{repo_name}")
+        pull = gh_repo.get_pull(int(pr_num))
+        pull.create_issue_comment(message)
 
 
 # generated via AI
