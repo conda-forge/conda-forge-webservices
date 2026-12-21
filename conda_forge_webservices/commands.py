@@ -652,9 +652,8 @@ def issue_comment(
                 push_branch_to_origin = False
 
                 forked_user_gh_repo = gh.get_repo(f"{forked_user}/{repo_name}")
-                _make_branch_via_api(forked_user_gh_repo, forked_repo_branch)
                 changed_anything |= add_bot_automerge(
-                    forked_user_gh_repo, forked_repo_branch
+                    app_repo, forked_user_gh_repo, forked_repo_branch
                 )
             elif REMOVE_BOT_AUTOMERGE.search(text):
                 pr_title = (
@@ -667,9 +666,8 @@ def issue_comment(
                 push_branch_to_origin = False
 
                 forked_user_gh_repo = gh.get_repo(f"{forked_user}/{repo_name}")
-                _make_branch_via_api(forked_user_gh_repo, forked_repo_branch)
                 changed_anything |= remove_bot_automerge(
-                    forked_user_gh_repo, forked_repo_branch
+                    app_repo, forked_user_gh_repo, forked_repo_branch
                 )
 
             # elif ADD_USER.search(text) or REMOVE_USER.search(text):
@@ -1172,8 +1170,8 @@ def _get_cf_yml_contents_and_sha(gh_repo, ref):
         return None, None
 
 
-def _process_bot_automerge(gh_repo, *, action, branch):
-    cf_yml, sha = _get_cf_yml_contents_and_sha(gh_repo, branch)
+def _process_bot_automerge(gh_repo, pr_gh_repo, *, action, branch):
+    cf_yml, sha = _get_cf_yml_contents_and_sha(gh_repo, gh_repo.default_branch)
     if cf_yml is None:
         cfg = {}
     else:
@@ -1209,6 +1207,8 @@ def _process_bot_automerge(gh_repo, *, action, branch):
             f"Did not recognize action '{action}' for processing bot automerge!"
         )
 
+    _make_branch_via_api(pr_gh_repo, branch)
+
     cf_yml = _yaml_safe_dumps(cfg)
 
     pth = "conda-forge.yml"
@@ -1216,14 +1216,14 @@ def _process_bot_automerge(gh_repo, *, action, branch):
         f"[ci skip] [cf admin skip] ***NO_CI*** {msg_action} bot automerge"
     )
     if sha is None:
-        gh_repo.create_file(
+        pr_gh_repo.create_file(
             pth,
             msg,
             cf_yml,
             branch=branch,
         )
     else:
-        gh_repo.update_file(
+        pr_gh_repo.update_file(
             pth,
             msg,
             cf_yml,
@@ -1234,12 +1234,12 @@ def _process_bot_automerge(gh_repo, *, action, branch):
     return True
 
 
-def add_bot_automerge(gh_repo, branch):
-    return _process_bot_automerge(gh_repo, action="add", branch=branch)
+def add_bot_automerge(gh_repo, pr_gh_repo, branch):
+    return _process_bot_automerge(gh_repo, pr_gh_repo, action="add", branch=branch)
 
 
-def remove_bot_automerge(gh_repo, branch):
-    return _process_bot_automerge(gh_repo, action="remove", branch=branch)
+def remove_bot_automerge(gh_repo, pr_gh_repo, branch):
+    return _process_bot_automerge(gh_repo, pr_gh_repo, action="remove", branch=branch)
 
 
 def make_rerender_dummy_commit(repo, skip_ci=False):
