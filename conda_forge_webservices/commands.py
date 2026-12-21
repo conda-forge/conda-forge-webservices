@@ -705,9 +705,12 @@ def issue_comment(
                         branch=forked_repo_branch,
                         gh=gh,
                     )
-                except BadCondaForgeYmlError:
+                except Exception as e:
                     comment_msg = "add bot automerge"
-                    err_msg = "found a misformatted conda-forge.yml"
+                    if isinstance(e, BadCondaForgeYmlError):
+                        err_msg = "found a misformatted conda-forge.yml"
+                    else:
+                        err_msg = "encountered an exception"
                     to_close = False
             elif REMOVE_BOT_AUTOMERGE.search(text):
                 pr_title = (
@@ -728,9 +731,12 @@ def issue_comment(
                         branch=forked_repo_branch,
                         gh=gh,
                     )
-                except BadCondaForgeYmlError:
+                except Exception as e:
                     comment_msg = "remove bot automerge"
-                    err_msg = "found a misformatted conda-forge.yml"
+                    if isinstance(e, BadCondaForgeYmlError):
+                        err_msg = "found a misformatted conda-forge.yml"
+                    else:
+                        err_msg = "encountered an exception"
                     to_close = False
 
             # elif ADD_USER.search(text) or REMOVE_USER.search(text):
