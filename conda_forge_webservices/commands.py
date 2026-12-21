@@ -701,8 +701,10 @@ def issue_comment(
                         gh=gh,
                     )
                 except RuntimeError:
+                    comment_msg = "add bot automerge"
                     add_remove_automerge_error = True
                     err_msg = "found a misformatted conda-forge.yml"
+                    to_close = False
             elif REMOVE_BOT_AUTOMERGE.search(text):
                 pr_title = (
                     "[ci skip] [cf admin skip] ***NO_CI*** removing bot automerge"
@@ -723,8 +725,10 @@ def issue_comment(
                         gh=gh,
                     )
                 except RuntimeError:
+                    comment_msg = "remove bot automerge"
                     add_remove_automerge_error = True
                     err_msg = "found a misformatted conda-forge.yml"
+                    to_close = False
 
             # elif ADD_USER.search(text) or REMOVE_USER.search(text):
             #     if m := (ADD_USER.search(title) or ADD_USER.search(comment)):
