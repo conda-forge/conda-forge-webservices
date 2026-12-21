@@ -640,7 +640,6 @@ def issue_comment(
             extra_msg = ""
             push_branch_to_origin = True
             made_branch_via_api = False
-            add_remove_automerge_error = False
             # if ADD_NOARCH_MSG.search(text):
             #     pr_title = "chore: Add noarch: python"
             #     comment_msg = "made the recipe `noarch: python`"
@@ -706,7 +705,6 @@ def issue_comment(
                     )
                 except BadCondaForgeYmlError:
                     comment_msg = "add bot automerge"
-                    add_remove_automerge_error = True
                     err_msg = "found a misformatted conda-forge.yml"
                     to_close = False
             elif REMOVE_BOT_AUTOMERGE.search(text):
@@ -730,7 +728,6 @@ def issue_comment(
                     )
                 except BadCondaForgeYmlError:
                     comment_msg = "remove bot automerge"
-                    add_remove_automerge_error = True
                     err_msg = "found a misformatted conda-forge.yml"
                     to_close = False
 
@@ -792,7 +789,7 @@ def issue_comment(
             #                 )
             #                 changed_anything |= handled_user
 
-            if changed_anything and not add_remove_automerge_error:
+            if changed_anything:
                 pr_message = textwrap.dedent("""
                         Hi! This is the friendly automated conda-forge-webservice.
 

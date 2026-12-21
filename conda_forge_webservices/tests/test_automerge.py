@@ -105,7 +105,7 @@ def test_automerge_remove_noop():
 @pytest.mark.parametrize(
     "src",
     [
-        "!$#$%#",
+        "a: [1, 2\n",
         "- a\n",
         "hello\n",
         "bot: true\n",
