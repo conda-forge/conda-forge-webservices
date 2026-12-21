@@ -720,7 +720,7 @@ def issue_comment(
                 pr_title = (
                     "[ci skip] [cf admin skip] ***NO_CI*** removing bot automerge"
                 )
-                comment_msg = "removing bot automerge"
+                comment_msg = "removed bot automerge"
                 to_close = REMOVE_BOT_AUTOMERGE.search(title)
                 check_bump_build = False
                 extra_msg = "\n\nMerge this PR to disable bot automerging.\n"
