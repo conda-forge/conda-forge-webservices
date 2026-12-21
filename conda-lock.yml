@@ -1112,7 +1112,7 @@ package:
   category: main
   optional: false
 - name: conda-smithy
-  version: 2026.12.19
+  version: 2026.12.20
   manager: conda
   platform: linux-64
   dependencies:
@@ -1145,10 +1145,10 @@ package:
     tomli: '>=1.0.0'
     toolz: ''
     vsts-python-api: ''
-  url: https://conda.anaconda.org/conda-forge/noarch/conda-smithy-2026.12.19-unix_pyh707e725_0.conda
+  url: https://conda.anaconda.org/conda-forge/noarch/conda-smithy-2026.12.20-unix_pyh707e725_0.conda
   hash:
-    md5: 28ffbd3865d614b94b8cbeaa74e48183
-    sha256: d84da88038d11c30029dcf71e269ed8d3c1b24fc563a026c03e989971dfa716b
+    md5: 536844df5ff6b99b3d06c7ebe565cfb1
+    sha256: b6e23f9d36f933a0849a99197496ef0e6bb8416218c007ca89d0775bcb034d7e
   category: main
   optional: false
 - name: conda-souschef
@@ -2277,10 +2277,10 @@ package:
   dependencies:
     __glibc: '>=2.17,<3.0.a0'
     libgcc: '>=15'
-  url: https://conda.anaconda.org/conda-forge/linux-64/keyutils-1.6.3-h7cc23a3_1.conda
+  url: https://conda.anaconda.org/conda-forge/linux-64/keyutils-1.6.3-hebe6cf0_2.conda
   hash:
-    md5: ba55d1b89fd7775e67de8291029b4059
-    sha256: dd053c96dcb0dcfd59422aefea9d2fe937a190167f34fba7893ec1e10a7e8963
+    md5: b2a084770f7173be21349e862c6d7cbe
+    sha256: 924dd82710e33c07decb8e767a6ff6c2aaad812c350c8b933def7d90dc5d3e36
   category: main
   optional: false
 - name: krb5
@@ -2294,10 +2294,10 @@ package:
     libgcc: '>=15'
     libstdcxx: '>=15'
     openssl: '>=3.5.10,<4.0a0'
-  url: https://conda.anaconda.org/conda-forge/linux-64/krb5-1.22.5-hcdfc7bb_0.conda
+  url: https://conda.anaconda.org/conda-forge/linux-64/krb5-1.22.5-h60a1d8a_1.conda
   hash:
-    md5: 3de8f799c828352ebbc335e28fde49de
-    sha256: d000314bbb9b2e5f7cfa2e5cddd80b732ba0c4c65eac8aba8521fdb37328350b
+    md5: bade7b1a7f7c413ecae2af655216eb63
+    sha256: 88d3bdc12db7b95dfd5eff2cbe100b46e570633c222b6223e377320c62422a6d
   category: main
   optional: false
 - name: lcms2
@@ -3411,16 +3411,16 @@ package:
   category: main
   optional: false
 - name: libxcrypt
-  version: 4.4.38
+  version: 4.5.2
   manager: conda
   platform: linux-64
   dependencies:
     __glibc: '>=2.17,<3.0.a0'
-    libgcc: '>=14'
-  url: https://conda.anaconda.org/conda-forge/linux-64/libxcrypt-4.4.38-h280c20c_0.conda
+    libgcc: '>=15'
+  url: https://conda.anaconda.org/conda-forge/linux-64/libxcrypt-4.5.2-hebe6cf0_0.conda
   hash:
-    md5: f7a7ff5a6ab331e037abd34f379a631d
-    sha256: f7e9292dd219a6435bbb1223da9586c3e70d66d169c5a92f08db3f2127df04e9
+    md5: 28965ccfccafbcd30cd0f61ee99ea53d
+    sha256: 2f4cd67c89df1bb793a8c93a295426bffd105fe1381332dbf125b90a6ac2e107
   category: main
   optional: false
 - name: libxkbcommon
@@ -4406,20 +4406,20 @@ package:
   category: main
   optional: false
 - name: pygit2
-  version: 1.21.0
+  version: 1.21.1
   manager: conda
   platform: linux-64
   dependencies:
     __glibc: '>=2.17,<3.0.a0'
     cffi: ''
     libgcc: '>=15'
-    libgit2: '>=1.9.7,<1.10.0a0'
+    libgit2: '>=1.9.8,<1.10.0a0'
     python: ''
     python_abi: 3.12.*
-  url: https://conda.anaconda.org/conda-forge/linux-64/pygit2-1.21.0-py312h1b36aeb_0.conda
+  url: https://conda.anaconda.org/conda-forge/linux-64/pygit2-1.21.1-py312h1b36aeb_0.conda
   hash:
-    md5: ea1c7a6bd3cd4065fc1b7b209fbe7083
-    sha256: d2943990abe7621ed1ad0746a1519f0e714e698de96fc192db2a531c4a75704a
+    md5: e69688115da3a7ee60b7bd6cb0b6ea4d
+    sha256: b13ab7b95d4310677b0d695c67b483960a04ffcddca8e01aaaf4f4177a9860db
   category: main
   optional: false
 - name: pygithub
