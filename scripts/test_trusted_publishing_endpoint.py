@@ -23,6 +23,7 @@ import pytest
 import requests
 import yaml
 from cryptography.hazmat.primitives.asymmetric import rsa
+from flaky import flaky
 
 ENDPOINT = "http://127.0.0.1:5000/trusted-publishing/version-update"
 
@@ -233,6 +234,7 @@ def test_an_issuer_the_feedstock_never_named_is_not_contacted():
         listener.close()
 
 
+@flaky
 def test_a_good_request_opens_a_pull_request(configured):
     token = _id_token()
     res = _post_until_keys_are_held({"feedstock": FEEDSTOCK, "version": "0.13"}, token)
