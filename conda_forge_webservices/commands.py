@@ -1135,28 +1135,6 @@ def remove_user(repo, user):
     return _update_user(repo, user, action="remove")
 
 
-def _make_branch_via_api(gh_repo, branch, default_branch, gh):
-    # AI helped me with this one
-    forked_user_gh = gh.get_user()
-    forked_user = forked_user_gh.login
-
-    if gh_repo.default_branch != default_branch:
-        _sync_default_branch(
-            gh_repo.name,
-            forked_user,
-            gh_repo.default_branch,
-            default_branch,
-            gh,
-        )
-
-    base_branch = gh_repo.parent.get_branch(default_branch)
-
-    gh_repo.create_git_ref(
-        ref=f"refs/heads/{branch}",
-        sha=base_branch.commit.sha,
-    )
-
-
 def _get_cf_yml_contents_and_sha(gh_repo, ref):
     try:
         resp = gh_repo.get_contents("conda-forge.yml", ref=ref)
@@ -1175,7 +1153,6 @@ def _get_cf_yml_contents_and_sha(gh_repo, ref):
 def _process_bot_automerge(*, gh_repo, pr_gh_repo, action, branch, gh):
     yaml = _get_yaml_parser()
 
-    _make_branch_via_api(pr_gh_repo, branch, gh_repo.default_branch, gh)
     cf_yml, sha = _get_cf_yml_contents_and_sha(pr_gh_repo, branch)
     if cf_yml is None:
         cfg = {}
