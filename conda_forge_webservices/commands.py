@@ -1221,38 +1221,38 @@ def _make_branch_via_api(gh_repo, branch, default_branch, gh):
 
 
 def _get_cf_yml_contents_and_sha(gh_repo, ref):
+    is_bad = False
     try:
         resp = gh_repo.get_contents("conda-forge.yml", ref=ref)
         resp_type = "dir" if isinstance(resp, Sequence) else resp.type
         if resp_type != "file":
-            raise RuntimeError(
-                f"cannot update bot automerge for non-file "
-                f"conda-forge.yml: found type '{resp_type}'"
-            )
-        return resp.decoded_content.decode("utf-8"), resp.sha
+            is_bad = True
+        if not is_bad:
+            return resp.decoded_content.decode("utf-8"), resp.sha, is_bad
+        else:
+            return None, None, is_bad
     except github.GithubException as e:
         _test_and_raise_besides_file_not_exists(e)
-        return None, None
+        return None, None, is_bad
 
 
 def _process_bot_automerge(*, gh_repo, pr_gh_repo, action, branch, gh):
     yaml = _get_yaml_parser()
 
     _make_branch_via_api(pr_gh_repo, branch, gh_repo.default_branch, gh)
-    cf_yml, sha = _get_cf_yml_contents_and_sha(pr_gh_repo, branch)
+    cf_yml, sha, is_bad = _get_cf_yml_contents_and_sha(pr_gh_repo, branch)
+    if is_bad:
+        return False
     if cf_yml is None:
         cfg = {}
     else:
         cfg = yaml.load(cf_yml) or {}
 
     if not isinstance(cfg, Mapping):
-        raise RuntimeError("conda-forge.yml is not a mapping!")
+        return False
 
     if "bot" in cfg and not isinstance(cfg["bot"], Mapping):
-        if cfg["bot"] is None:
-            cfg.pop("bot")
-        else:
-            raise RuntimeError("conda-forge.yml bot section is not a mapping!")
+        cfg.pop("bot")
 
     current_automerge_value = cfg.get("bot", {}).get("automerge", False)
     if action == "add":

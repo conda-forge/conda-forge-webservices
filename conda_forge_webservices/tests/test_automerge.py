@@ -102,20 +102,20 @@ def test_automerge_remove_noop():
 
 
 @pytest.mark.parametrize(
-    "src",
+    "src,res",
     [
-        "- a\n",
-        "hello\n",
-        "bot: true\n",
-        "bot:\n  - automerge\n",
-        [mock.MagicMock()],  # conda-forge.yml is a directory
+        ("- a\n", False),
+        ("hello\n", False),
+        ("bot: true\n", True),
+        ("bot:\n  - automerge\n", True),
+        ([mock.MagicMock()], False),  # conda-forge.yml is a directory
     ],
 )
-def test_automerge_bad_conda_forge_yml_raises_and_cleans_up(src):
+def test_automerge_bad_conda_forge_yml(src, res):
     fork = _fork(src)
-    with pytest.raises(RuntimeError):
-        _run(add_bot_automerge, fork)
-    fork.update_file.assert_not_called()
+    assert _run(add_bot_automerge, fork) is res
+    if not res:
+        fork.update_file.assert_not_called()
 
 
 def test_automerge_existing_branch_is_not_reused():
