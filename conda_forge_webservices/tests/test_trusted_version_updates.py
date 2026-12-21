@@ -591,7 +591,7 @@ def opening(monkeypatch):
             seen["repo"] = name
             return "upstream repo"
 
-    def _make_branch(self, gh, org, name, default_branch, branch_name, start_point):
+    def _make_branch(gh, org, name, default_branch, branch_name, start_point=None):
         seen["admin_feedstock_branch"] = (
             gh,
             org,
