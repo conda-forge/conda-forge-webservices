@@ -567,9 +567,7 @@ def test_rerender_failure(
 @mock.patch("conda_forge_webservices.commands.update_team")
 @mock.patch("conda_forge_webservices.commands.get_gh_client")
 @mock.patch("github.Github")
-@mock.patch("conda_forge_webservices.commands.Repo")
 def test_update_version_failure(
-    repo,
     gh,
     gh_app,
     update_team,
@@ -610,9 +608,7 @@ def test_update_version_failure(
 @mock.patch("conda_forge_webservices.commands.update_team")
 @mock.patch("conda_forge_webservices.commands.get_gh_client")
 @mock.patch("github.Github")
-@mock.patch("conda_forge_webservices.commands.Repo")
 def test_convert_to_v1_failure(
-    repo,
     gh,
     gh_app,
     update_team,
@@ -739,7 +735,6 @@ def test_add_and_remove_user(pillow_feedstock):
 @mock.patch("conda_forge_webservices.commands.relint")
 @mock.patch("conda_forge_webservices.commands.update_team")
 @mock.patch("conda_forge_webservices.commands.get_gh_client")
-@mock.patch("conda_forge_webservices.commands.Repo")
 @pytest.mark.parametrize(
     "comment_id,review_id,path",
     [
@@ -753,7 +748,6 @@ def test_add_and_remove_user(pillow_feedstock):
     ],
 )
 def test_pr_reply_to_invalid_command(
-    repo,
     gh,
     update_team,
     relint,
@@ -836,9 +830,7 @@ def test_update_version_lets_the_updater_find_the_version(gh):
 @mock.patch("conda_forge_webservices.commands.make_rerender_dummy_commit_via_api")
 @mock.patch("conda_forge_webservices.commands.github.Github")
 @mock.patch("conda_forge_webservices.commands.get_gh_client")
-@mock.patch("conda_forge_webservices.commands.Repo")
 def test_a_command_asks_for_the_newest_version(
-    git_repo,
     gh_app,
     gh,
     rerender_dummy_commit,
