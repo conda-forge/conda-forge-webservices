@@ -1194,7 +1194,7 @@ def _process_bot_automerge(*, gh_repo, pr_gh_repo, action, branch, gh):
     if cf_yml is None:
         cfg = {}
     else:
-        cfg = _yaml_safe_load(cf_yml)
+        cfg = _yaml_safe_load(cf_yml) or {}
 
     current_automerge_value = cfg.get("bot", {}).get("automerge", False)
     if action == "add":
