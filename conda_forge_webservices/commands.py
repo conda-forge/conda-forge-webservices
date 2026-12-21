@@ -13,7 +13,6 @@ import requests
 from requests.exceptions import RequestException
 import logging
 from collections.abc import Mapping, Sequence
-from contextlib import contextmanager
 from typing import Literal
 
 # from .utils import tmp_directory
@@ -628,16 +627,19 @@ def issue_comment(
             return
 
         forked_repo_branch = f"conda_forge_admin_h{uuid.uuid4().hex[:6]}_{issue_num}"
-        with make_admin_feedstock_branch_via_api(
-            gh, org_name, repo_name, default_branch, forked_repo_branch
-        ) as (forked_user_gh_repo, forked_user):
-            err_msg = None
-            changed_anything = False
-            check_bump_build = True
-            do_rerender = False
-            do_version_update = False
-            do_convert_v1 = False
-            extra_msg = ""
+        err_msg = None
+        changed_anything = False
+        check_bump_build = True
+        do_rerender = False
+        do_version_update = False
+        do_convert_v1 = False
+        extra_msg = ""
+        forked_user_gh_repo = None
+        try:
+            forked_user_gh_repo, forked_user = make_admin_feedstock_branch_via_api(
+                gh, org_name, repo_name, default_branch, forked_repo_branch
+            )
+
             # if ADD_NOARCH_MSG.search(text):
             #     pr_title = "chore: Add noarch: python"
             #     comment_msg = "made the recipe `noarch: python`"
@@ -742,7 +744,6 @@ def issue_comment(
                     else:
                         err_msg = "encountered an exception"
                     to_close = False
-
             # elif ADD_USER.search(text) or REMOVE_USER.search(text):
             #     if m := (ADD_USER.search(title) or ADD_USER.search(comment)):
             #         verb, past_verb, gerund = "add", "added", "adding"
@@ -901,12 +902,6 @@ def issue_comment(
 
                         pr.create_issue_comment(message)
             else:  # else for if changed_anything
-                try:
-                    ref = forked_user_gh_repo.get_git_ref(f"heads/{forked_repo_branch}")
-                    ref.delete()
-                except github.UnknownObjectException:
-                    pass
-
                 if err_msg:
                     message = textwrap.dedent("""
                             Hi! This is the friendly automated conda-forge-webservice.
@@ -922,6 +917,13 @@ def issue_comment(
                 app_issue.create_comment(message)
                 if to_close:
                     app_issue.edit(state="closed")
+        finally:
+            if not changed_anything and forked_user_gh_repo is not None:
+                try:
+                    ref = forked_user_gh_repo.get_git_ref(f"heads/{forked_repo_branch}")
+                    ref.delete()
+                except github.UnknownObjectException:
+                    pass
 
 
 def _sync_default_branch(
@@ -961,7 +963,6 @@ def _sync_default_branch(
                 raise e
 
 
-@contextmanager
 def make_admin_feedstock_branch_via_api(
     gh, org_name, repo_name, default_branch, branch_name
 ):
@@ -1014,7 +1015,7 @@ def make_admin_feedstock_branch_via_api(
         sha=base_branch.commit.sha,
     )
 
-    yield forked_user_repo, forked_user
+    return forked_user_repo, forked_user
 
 
 def open_admin_pr(
