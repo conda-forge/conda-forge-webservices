@@ -653,7 +653,10 @@ def issue_comment(
 
                 forked_user_gh_repo = gh.get_repo(f"{forked_user}/{repo_name}")
                 changed_anything |= add_bot_automerge(
-                    app_repo, forked_user_gh_repo, forked_repo_branch
+                    gh_repo=app_repo,
+                    pr_gh_repo=forked_user_gh_repo,
+                    branch=forked_repo_branch,
+                    gh=gh,
                 )
             elif REMOVE_BOT_AUTOMERGE.search(text):
                 pr_title = (
@@ -667,7 +670,10 @@ def issue_comment(
 
                 forked_user_gh_repo = gh.get_repo(f"{forked_user}/{repo_name}")
                 changed_anything |= remove_bot_automerge(
-                    app_repo, forked_user_gh_repo, forked_repo_branch
+                    gh_repo=app_repo,
+                    pr_gh_repo=forked_user_gh_repo,
+                    branch=forked_repo_branch,
+                    gh=gh,
                 )
 
             # elif ADD_USER.search(text) or REMOVE_USER.search(text):
@@ -1141,8 +1147,21 @@ def remove_user(repo, user):
     return _update_user(repo, user, action="remove")
 
 
-def _make_branch_via_api(gh_repo, branch):
+def _make_branch_via_api(gh_repo, branch, default_branch, gh):
     # AI helped me with this one
+    forked_user_gh = gh.get_user()
+    forked_user = forked_user_gh.login
+
+    if gh_repo.default_branch != default_branch:
+        _sync_default_branch(
+            gh_repo.name,
+            forked_user,
+            gh_repo.default_branch,
+            default_branch,
+            gh,
+        )
+
+    gh_repo.merge_upstream(gh_repo.default_branch)
     base_branch = gh_repo.get_branch(gh_repo.default_branch)
 
     gh_repo.create_git_ref(
@@ -1170,7 +1189,7 @@ def _get_cf_yml_contents_and_sha(gh_repo, ref):
         return None, None
 
 
-def _process_bot_automerge(gh_repo, pr_gh_repo, *, action, branch):
+def _process_bot_automerge(*, gh_repo, pr_gh_repo, action, branch, gh):
     cf_yml, sha = _get_cf_yml_contents_and_sha(gh_repo, gh_repo.default_branch)
     if cf_yml is None:
         cfg = {}
@@ -1207,7 +1226,7 @@ def _process_bot_automerge(gh_repo, pr_gh_repo, *, action, branch):
             f"Did not recognize action '{action}' for processing bot automerge!"
         )
 
-    _make_branch_via_api(pr_gh_repo, branch)
+    _make_branch_via_api(pr_gh_repo, branch, gh_repo.default_branch, gh)
 
     cf_yml = _yaml_safe_dumps(cfg)
 
@@ -1234,12 +1253,16 @@ def _process_bot_automerge(gh_repo, pr_gh_repo, *, action, branch):
     return True
 
 
-def add_bot_automerge(gh_repo, pr_gh_repo, branch):
-    return _process_bot_automerge(gh_repo, pr_gh_repo, action="add", branch=branch)
+def add_bot_automerge(*, gh_repo, pr_gh_repo, branch, default_branch, gh):
+    return _process_bot_automerge(
+        gh_repo=gh_repo, pr_gh_repo=pr_gh_repo, action="add", branch=branch, gh=gh
+    )
 
 
-def remove_bot_automerge(gh_repo, pr_gh_repo, branch):
-    return _process_bot_automerge(gh_repo, pr_gh_repo, action="remove", branch=branch)
+def remove_bot_automerge(*, gh_repo, pr_gh_repo, branch, default_branch, gh):
+    return _process_bot_automerge(
+        gh_repo=gh_repo, pr_gh_repo=pr_gh_repo, action="remove", branch=branch, gh=gh
+    )
 
 
 def make_rerender_dummy_commit(repo, skip_ci=False):
