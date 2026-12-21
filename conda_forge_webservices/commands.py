@@ -495,7 +495,7 @@ def pr_detailed_comment(
 
 
 # generated via AI
-def _find_open_bot_pr_for_issue(issue, bot_login="conda-forge-admin"):
+def _find_open_bot_pr_for_issue(issue, bot_login):
     """Return an open PR the bot opened for this issue, or None."""
     for event in issue.get_timeline():
         if event.event != "cross-referenced" or not event.source:
@@ -582,6 +582,7 @@ def issue_comment(
             # to make a fork
             # the bot used does not need admin permissions
             gh = github.Github(auth=github.Auth.Token(os.environ["GH_TOKEN"]))
+            gh_token_login = gh.get_user().login
             repo = gh.get_repo(f"{org_name}/{repo_name}")
             default_branch = repo.default_branch
             break
@@ -613,19 +614,19 @@ def issue_comment(
             app_issue.edit(state="closed")
         return
 
-    open_pr = _find_open_bot_pr_for_issue(app_issue, bot_login="conda-forge-admin")
-    if open_pr is not None:
-        message = textwrap.dedent(
-            f"""
-            Hi! This is the friendly automated conda-forge-webservice.
-
-            I see this issue already has an open PR (#{open_pr.number}) from the webservices. Please put further commands in that PR directly.
-            """  # ruff: ignore[line-too-long]
-        )
-        app_issue.create_comment(message)
-        return
-
     if any(command.search(text) for command in send_pr_commands):
+        open_pr = _find_open_bot_pr_for_issue(app_issue, gh_token_login)
+        if open_pr is not None:
+            message = textwrap.dedent(
+                f"""
+                Hi! This is the friendly automated conda-forge-webservice.
+
+                I see this issue already has an open PR (#{open_pr.number}) from the webservices. Please put further commands in that PR directly.
+                """  # ruff: ignore[line-too-long]
+            )
+            app_issue.create_comment(message)
+            return
+
         forked_repo_branch = f"conda_forge_admin_h{uuid.uuid4().hex[:6]}_{issue_num}"
         with admin_feedstock_branch(
             gh, org_name, repo_name, default_branch, forked_repo_branch
