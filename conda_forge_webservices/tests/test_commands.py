@@ -254,7 +254,7 @@ def test_pr_command_triggers(
 @pytest.mark.parametrize(
     "command,should,should_not",
     [
-        pytest.param(
+        (
             "add_bot_automerge",
             [
                 "@conda-forge-admin, please add bot automerge",
@@ -271,7 +271,6 @@ def test_pr_command_triggers(
                 "please add bot automerge, @conda-forge-admin",
                 "add bot automerge, @conda-forge-admin",
             ],
-            marks=pytest.mark.xfail(reason="add bot automerge command is disabled"),
         ),
         (
             "rerender",

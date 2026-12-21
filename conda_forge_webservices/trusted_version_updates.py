@@ -433,6 +433,7 @@ def open_version_update_pr(request: Authorized) -> dict[str, Any]:
                 f"{TRUSTED_PUBLISHING_MARKER}\n"
             ),
             draft=True,
+            push_branch_to_origin=True,
         )
 
     try:

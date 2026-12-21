@@ -72,6 +72,7 @@ def test_live_admin_pr(skip_if_no_tokens):
                     "Opened by the conda-forge-webservices live tests. Safe to close."
                 ),
                 draft=True,
+                push_branch_to_origin=True,
             )
 
         assert not os.path.exists(work_dir)
