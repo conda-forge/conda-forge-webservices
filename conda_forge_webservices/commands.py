@@ -12,6 +12,7 @@ from ruamel.yaml import YAML
 import requests
 from requests.exceptions import RequestException
 import logging
+from collections.abc import Mapping
 from contextlib import contextmanager
 from typing import Literal
 
@@ -489,6 +490,18 @@ def pr_detailed_comment(
             shutil.rmtree(tmp_dir)
 
 
+# generated via AI
+def _issue_has_attached_prs(issue):
+    for event in issue.get_timeline():
+        if event.event == "cross-referenced" and event.source and event.source.issue:
+            # In GitHub's API, PRs are returned as Issue objects with
+            # a pull_request attribute
+            if event.source.issue.pull_request is not None:
+                return True
+
+    return False
+
+
 def issue_comment(
     org_name, repo_name, issue_num, title, comment, comment_id=None, actor=None
 ):
@@ -645,7 +658,9 @@ def issue_comment(
 
                 do_version_update = True
                 changed_anything |= make_rerender_dummy_commit(git_repo)
-            elif ADD_BOT_AUTOMERGE.search(text):
+            elif ADD_BOT_AUTOMERGE.search(text) and not _issue_has_attached_prs(
+                app_issue
+            ):
                 pr_title = "[ci skip] [cf admin skip] ***NO_CI*** adding bot automerge"
                 comment_msg = "added bot automerge"
                 to_close = ADD_BOT_AUTOMERGE.search(title)
@@ -661,7 +676,9 @@ def issue_comment(
                     branch=forked_repo_branch,
                     gh=gh,
                 )
-            elif REMOVE_BOT_AUTOMERGE.search(text):
+            elif REMOVE_BOT_AUTOMERGE.search(text) and not _issue_has_attached_prs(
+                app_issue
+            ):
                 pr_title = (
                     "[ci skip] [cf admin skip] ***NO_CI*** removing bot automerge"
                 )
@@ -1206,6 +1223,9 @@ def _process_bot_automerge(*, gh_repo, pr_gh_repo, action, branch, gh):
         cfg = {}
     else:
         cfg = yaml.load(cf_yml) or {}
+
+    if "bot" in cfg and not isinstance(cfg["bot"], Mapping):
+        cfg.pop("bot")
 
     current_automerge_value = cfg.get("bot", {}).get("automerge", False)
     if action == "add":
