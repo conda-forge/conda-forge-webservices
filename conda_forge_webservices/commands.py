@@ -583,7 +583,7 @@ def issue_comment(
             app_issue.edit(state="closed")
 
     if any(command.search(text) for command in send_pr_commands):
-        forked_repo_branch = f"conda_forge_admin_h{uuid.uuid4().hex[:6]}_{issue_num}"
+        forked_repo_branch = f"conda_forge_admin_{issue_num}"
         with admin_feedstock_branch(
             gh, org_name, repo_name, default_branch, forked_repo_branch
         ) as (
