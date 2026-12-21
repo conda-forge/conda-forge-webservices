@@ -188,9 +188,7 @@ def set_dummy_gh_token():
 @mock.patch("conda_forge_webservices.commands.relint")
 @mock.patch("conda_forge_webservices.commands.update_team")
 @mock.patch("conda_forge_webservices.commands.get_gh_client")
-@mock.patch("conda_forge_webservices.commands.Repo")
 def test_pr_command_triggers(
-    repo,
     gh,
     update_team,
     relint,

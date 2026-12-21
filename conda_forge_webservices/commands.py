@@ -1,4 +1,4 @@
-from git import GitCommandError, Actor
+from git import Actor
 import github
 import io
 import os
@@ -365,7 +365,6 @@ def pr_detailed_comment(
         relint(org_name, repo_name, pr_num)
 
     changed_anything = False
-    expected_changes = []
     if not is_staged_recipes:
         do_noarch = do_rerender = do_convert_v1 = False
         # if ADD_NOARCH_MSG.search(comment):
@@ -380,29 +379,6 @@ def pr_detailed_comment(
             changed_anything |= make_noarch(repo)
 
     message = None
-    if expected_changes:
-        if len(expected_changes) > 1:
-            expected_changes[-1] = "and " + expected_changes[-1]
-        joiner = ", " if len(expected_changes) > 2 else " "
-        changes_str = joiner.join(expected_changes)
-
-        if changed_anything:
-            try:
-                repo.remotes.origin.push()
-            except GitCommandError:
-                message = textwrap.dedent("""
-                    Hi! This is the friendly automated conda-forge-webservice.
-
-                    I tried to {} for you, but it looks like I wasn't able to push to the {} branch of {}/{}.
-                    Did you check the "Allow edits from maintainers" box?
-                    """).format(changes_str, pr_branch, pr_owner, pr_repo)  # ruff: ignore[line-too-long]
-                pull.create_issue_comment(message)
-        else:
-            message = textwrap.dedent("""
-                Hi! This is the friendly automated conda-forge-webservice.
-
-                I tried to {} for you, but it looks like there was nothing to do.
-                """).format(changes_str)
 
     rerender_error = False
     if not is_staged_recipes and do_rerender:
