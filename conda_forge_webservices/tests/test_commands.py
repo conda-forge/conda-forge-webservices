@@ -462,7 +462,7 @@ def test_issue_command_triggers(
 
     pr_gh_repo = mock.MagicMock()
     pr_user = mock.MagicMock()
-    admin_feedstock_branch.__enter__.return_value = (pr_gh_repo, pr_user)
+    admin_feedstock_branch.__call__.return_value = (pr_gh_repo, pr_user)
 
     issue = gh_app.return_value.get_repo.return_value.get_issue.return_value
     repo = gh.return_value.get_repo.return_value
