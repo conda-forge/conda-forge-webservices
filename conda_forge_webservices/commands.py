@@ -7,10 +7,12 @@ import time
 import shutil
 import tempfile
 import textwrap
+import uuid
 from ruamel.yaml import YAML
 import requests
 from requests.exceptions import RequestException
 import logging
+from collections.abc import Mapping, Sequence
 from contextlib import contextmanager
 from typing import Literal
 
@@ -48,16 +50,20 @@ UPDATE_TEAM_MSG = re.compile(pre + "(please )?(update|refresh) (the )?team", re.
 CONVERT_V1_MSG = re.compile(pre + "(please )?convert (feedstock |recipe )?to v1", re.I)
 PING_TEAM = re.compile(pre + r"(please )?ping (?P<team>\S+)", re.I)
 RERUN_BOT = re.compile(pre + "(please )?rerun (the )?bot", re.I)
-# ADD_BOT_AUTOMERGE = re.compile(pre + "(please )?(add|enable) bot auto-?merge", re.I)
-# REMOVE_BOT_AUTOMERGE = re.compile(
-#     pre + "(please )?(remove|delete|stop|disable) bot auto-?merge", re.I
-# )
+ADD_BOT_AUTOMERGE = re.compile(pre + "(please )?(add|enable) bot auto-?merge", re.I)
+REMOVE_BOT_AUTOMERGE = re.compile(
+    pre + "(please )?(remove|delete|stop|disable) bot auto-?merge", re.I
+)
 # ADD_USER = re.compile(pre + r"(please )?add user @(?P<user>\S+)$", re.I)
 # REMOVE_USER = re.compile(pre + r"(please )?remove user @(?P<user>\S+)$", re.I)
 UPDATE_VERSION = re.compile(
     pre + r"(please )?update (the )?version",
     re.I,
 )
+
+
+class BadCondaForgeYmlError(Exception):
+    pass
 
 
 def _get_yaml_parser(typ="rt"):
@@ -488,6 +494,31 @@ def pr_detailed_comment(
             shutil.rmtree(tmp_dir)
 
 
+# generated via AI
+def _find_open_bot_pr_for_issue(issue, bot_login):
+    """Return an open PR the bot opened for this issue, or None."""
+    for event in issue.get_timeline():
+        if event.event != "cross-referenced" or not event.source:
+            continue
+        src = event.source.issue
+        if src is None or src.pull_request is None or src.state != "open":
+            continue
+        if src.repository.full_name != issue.repository.full_name:
+            continue
+        # the author cannot be spoofed; this also skips the extra API call below
+        if src.user is None or src.user.login != bot_login:
+            continue
+        pr = src.as_pull_request()
+        head_repo = pr.head.repo  # None if the fork was deleted
+        if (
+            head_repo is not None
+            and head_repo.owner.login == bot_login
+            and pr.head.ref.startswith("conda_forge_admin_")
+        ):
+            return pr
+    return None
+
+
 def issue_comment(
     org_name, repo_name, issue_num, title, comment, comment_id=None, actor=None
 ):
@@ -514,20 +545,20 @@ def issue_comment(
         # ADD_NOARCH_MSG,
         RERENDER_MSG,
         CONVERT_V1_MSG,
-        # ADD_BOT_AUTOMERGE,
+        ADD_BOT_AUTOMERGE,
         # ADD_USER,
         # REMOVE_USER,
-        # REMOVE_BOT_AUTOMERGE,
+        REMOVE_BOT_AUTOMERGE,
         UPDATE_VERSION,
     ]
     send_pr_commands = [
         # ADD_NOARCH_MSG,
         RERENDER_MSG,
         CONVERT_V1_MSG,
-        # ADD_BOT_AUTOMERGE,
+        ADD_BOT_AUTOMERGE,
         # ADD_USER,
         # REMOVE_USER,
-        # REMOVE_BOT_AUTOMERGE,
+        REMOVE_BOT_AUTOMERGE,
         UPDATE_VERSION,
     ]
 
@@ -551,6 +582,7 @@ def issue_comment(
             # to make a fork
             # the bot used does not need admin permissions
             gh = github.Github(auth=github.Auth.Token(os.environ["GH_TOKEN"]))
+            gh_token_login = gh.get_user().login
             repo = gh.get_repo(f"{org_name}/{repo_name}")
             default_branch = repo.default_branch
             break
@@ -580,9 +612,22 @@ def issue_comment(
         app_issue.create_comment(message)
         if UPDATE_TEAM_MSG.search(title):
             app_issue.edit(state="closed")
+        return
 
     if any(command.search(text) for command in send_pr_commands):
-        forked_repo_branch = f"conda_forge_admin_{issue_num}"
+        open_pr = _find_open_bot_pr_for_issue(app_issue, gh_token_login)
+        if open_pr is not None:
+            message = textwrap.dedent(
+                f"""
+                Hi! This is the friendly automated conda-forge-webservice.
+
+                I see this issue already has an open PR (#{open_pr.number}) from the webservices. Please put further commands in that PR directly.
+                """  # ruff: ignore[line-too-long]
+            )
+            app_issue.create_comment(message)
+            return
+
+        forked_repo_branch = f"conda_forge_admin_h{uuid.uuid4().hex[:6]}_{issue_num}"
         with admin_feedstock_branch(
             gh, org_name, repo_name, default_branch, forked_repo_branch
         ) as (
@@ -596,6 +641,8 @@ def issue_comment(
             do_version_update = False
             do_convert_v1 = False
             extra_msg = ""
+            push_branch_to_origin = True
+            made_branch_via_api = False
             # if ADD_NOARCH_MSG.search(text):
             #     pr_title = "chore: Add noarch: python"
             #     comment_msg = "made the recipe `noarch: python`"
@@ -642,27 +689,63 @@ def issue_comment(
 
                 do_version_update = True
                 changed_anything |= make_rerender_dummy_commit(git_repo)
-            # elif ADD_BOT_AUTOMERGE.search(text):
-            #     pr_title = (
-            #         "[ci skip] [cf admin skip] "
-            #         "***NO_CI*** adding bot automerge"
-            #     )
-            #     comment_msg = "added bot automerge"
-            #     to_close = ADD_BOT_AUTOMERGE.search(title)
-            #     check_bump_build = False
-            #     extra_msg = "\n\nMerge this PR to enable bot automerging.\n"
+            elif ADD_BOT_AUTOMERGE.search(text):
+                pr_title = "[ci skip] [cf admin skip] ***NO_CI*** adding bot automerge"
+                comment_msg = "added bot automerge"
+                to_close = ADD_BOT_AUTOMERGE.search(title)
+                check_bump_build = False
+                extra_msg = "\n\nMerge this PR to enable bot automerging.\n"
+                push_branch_to_origin = False
 
-            #     changed_anything |= add_bot_automerge(git_repo)
-            # elif REMOVE_BOT_AUTOMERGE.search(text):
-            #     pr_title = (
-            #         "[ci skip] [cf admin skip] ***NO_CI*** removing bot automerge"
-            #     )
-            #     comment_msg = "removing bot automerge"
-            #     to_close = REMOVE_BOT_AUTOMERGE.search(title)
-            #     check_bump_build = False
-            #     extra_msg = "\n\nMerge this PR to disable bot automerging.\n"
+                made_branch_via_api = True
+                forked_user_gh_repo = gh.get_repo(f"{forked_user}/{repo_name}")
+                try:
+                    changed_anything |= add_bot_automerge(
+                        gh_repo=app_repo,
+                        pr_gh_repo=forked_user_gh_repo,
+                        branch=forked_repo_branch,
+                        gh=gh,
+                    )
+                except Exception as e:
+                    LOGGER.error(
+                        "Error in making add/remove bot automerge PR!", exc_info=e
+                    )
+                    comment_msg = "add bot automerge"
+                    if isinstance(e, BadCondaForgeYmlError):
+                        err_msg = "found a misformatted conda-forge.yml"
+                    else:
+                        err_msg = "encountered an exception"
+                    to_close = False
+            elif REMOVE_BOT_AUTOMERGE.search(text):
+                pr_title = (
+                    "[ci skip] [cf admin skip] ***NO_CI*** removing bot automerge"
+                )
+                comment_msg = "removed bot automerge"
+                to_close = REMOVE_BOT_AUTOMERGE.search(title)
+                check_bump_build = False
+                extra_msg = "\n\nMerge this PR to disable bot automerging.\n"
+                push_branch_to_origin = False
 
-            #     changed_anything |= remove_bot_automerge(git_repo)
+                made_branch_via_api = True
+                forked_user_gh_repo = gh.get_repo(f"{forked_user}/{repo_name}")
+                try:
+                    changed_anything |= remove_bot_automerge(
+                        gh_repo=app_repo,
+                        pr_gh_repo=forked_user_gh_repo,
+                        branch=forked_repo_branch,
+                        gh=gh,
+                    )
+                except Exception as e:
+                    LOGGER.error(
+                        "Error in making add/remove bot automerge PR!", exc_info=e
+                    )
+                    comment_msg = "remove bot automerge"
+                    if isinstance(e, BadCondaForgeYmlError):
+                        err_msg = "found a misformatted conda-forge.yml"
+                    else:
+                        err_msg = "encountered an exception"
+                    to_close = False
+
             # elif ADD_USER.search(text) or REMOVE_USER.search(text):
             #     if m := (ADD_USER.search(title) or ADD_USER.search(comment)):
             #         verb, past_verb, gerund = "add", "added", "adding"
@@ -746,6 +829,7 @@ def issue_comment(
                     title=pr_title,
                     body=pr_message,
                     draft=do_rerender or do_version_update,
+                    push_branch_to_origin=push_branch_to_origin,
                 )
 
                 message = textwrap.dedent("""
@@ -819,7 +903,17 @@ def issue_comment(
                             """)  # ruff: ignore[line-too-long]
 
                         pr.create_issue_comment(message)
-            else:
+            else:  # else for if changed_anything
+                if made_branch_via_api:
+                    try:
+                        forked_user_gh_repo = gh.get_repo(f"{forked_user}/{repo_name}")
+                        ref = forked_user_gh_repo.get_git_ref(
+                            f"heads/{forked_repo_branch}"
+                        )
+                        ref.delete()
+                    except github.UnknownObjectException:
+                        pass
+
                 if err_msg:
                     message = textwrap.dedent("""
                             Hi! This is the friendly automated conda-forge-webservice.
@@ -950,10 +1044,20 @@ def admin_feedstock_branch(
 
 
 def open_admin_pr(
-    repo, git_repo, forked_user, branch_name, *, base, title, body, draft
+    repo,
+    git_repo,
+    forked_user,
+    branch_name,
+    *,
+    base,
+    title,
+    body,
+    draft,
+    push_branch_to_origin,
 ):
     """Push a branch made by admin_feedstock_branch and open its pull request."""
-    git_repo.git.push("origin", branch_name)
+    if push_branch_to_origin:
+        git_repo.git.push("origin", branch_name)
     return repo.create_pull(
         title=title,
         body=body,
@@ -1123,76 +1227,132 @@ def remove_user(repo, user):
     return _update_user(repo, user, action="remove")
 
 
-def add_bot_automerge(repo):
+def _make_branch_via_api(gh_repo, branch, default_branch, gh):
+    # AI helped me with this one
+    forked_user_gh = gh.get_user()
+    forked_user = forked_user_gh.login
+
+    if gh_repo.default_branch != default_branch:
+        _sync_default_branch(
+            gh_repo.name,
+            forked_user,
+            gh_repo.default_branch,
+            default_branch,
+            gh,
+        )
+
+    base_branch = gh_repo.parent.get_branch(default_branch)
+
+    gh_repo.create_git_ref(
+        ref=f"refs/heads/{branch}",
+        sha=base_branch.commit.sha,
+    )
+
+
+def _get_cf_yml_contents_and_sha(gh_repo, ref):
+    try:
+        resp = gh_repo.get_contents("conda-forge.yml", ref=ref)
+        resp_type = "dir" if isinstance(resp, Sequence) else resp.type
+        if resp_type != "file":
+            raise BadCondaForgeYmlError(
+                f"cannot update bot automerge for non-file "
+                f"conda-forge.yml: found type '{resp_type}'"
+            )
+        return resp.decoded_content.decode("utf-8"), resp.sha
+    except github.GithubException as e:
+        _test_and_raise_besides_file_not_exists(e)
+        return None, None
+
+
+def _process_bot_automerge(*, gh_repo, pr_gh_repo, action, branch, gh):
     yaml = _get_yaml_parser()
 
-    cf_yml = os.path.join(repo.working_dir, "conda-forge.yml")
-    if os.path.exists(cf_yml):
-        with open(cf_yml) as fp:
-            cfg = yaml.load(fp)
-    else:
+    _make_branch_via_api(pr_gh_repo, branch, gh_repo.default_branch, gh)
+    cf_yml, sha = _get_cf_yml_contents_and_sha(pr_gh_repo, branch)
+    if cf_yml is None:
         cfg = {}
+    else:
+        try:
+            cfg = yaml.load(cf_yml) or {}
+        except Exception as e:
+            raise BadCondaForgeYmlError("Could not parse conda-forge.yml!") from e
+
+    if not isinstance(cfg, Mapping):
+        raise BadCondaForgeYmlError("conda-forge.yml is not a mapping!")
+
+    if "bot" in cfg and not isinstance(cfg["bot"], Mapping):
+        if cfg["bot"] is None:
+            cfg.pop("bot")
+        else:
+            raise BadCondaForgeYmlError("conda-forge.yml bot section is not a mapping!")
 
     current_automerge_value = cfg.get("bot", {}).get("automerge", False)
-    if current_automerge_value:
-        # already have it
-        return False
+    if action == "add":
+        if current_automerge_value:
+            # already have it
+            return False
 
-    # add to conda-forge.yml
-    # we do it this way to make room
-    # for other keys in the future
-    if "bot" not in cfg:
-        cfg["bot"] = {}
-    cfg["bot"]["automerge"] = True
-    with open(cf_yml, "w") as fp:
-        yaml.dump(cfg, fp)
+        # add to conda-forge.yml
+        # we do it this way to make room
+        # for other keys in the future
+        if "bot" not in cfg:
+            cfg["bot"] = {}
+        cfg["bot"]["automerge"] = True
 
-    # now commit
-    repo.index.add([cf_yml])
-    author = Actor(
-        "conda-forge-webservices[bot]",
-        "121827174+conda-forge-webservices[bot]@users.noreply.github.com",
+        msg_action = "added"
+    elif action == "remove":
+        if not current_automerge_value:
+            # already disabled
+            return False
+
+        # remove it from conda-forge.yml
+        del cfg["bot"]["automerge"]
+        if len(cfg["bot"]) == 0:
+            del cfg["bot"]
+
+        msg_action = "removed"
+    else:
+        raise RuntimeError(
+            f"Did not recognize action '{action}' for processing bot automerge!"
+        )
+
+    f = io.StringIO()
+    yaml.dump(cfg, f)
+    cf_yml = f.getvalue()
+
+    pth = "conda-forge.yml"
+    msg = with_action_url(
+        f"[ci skip] [cf admin skip] ***NO_CI*** {msg_action} bot automerge"
     )
-    repo.index.commit(
-        with_action_url("[ci skip] [cf admin skip] ***NO_CI*** added bot automerge"),
-        author=author,
-    )
+    if sha is None:
+        pr_gh_repo.create_file(
+            pth,
+            msg,
+            cf_yml,
+            branch=branch,
+        )
+    else:
+        pr_gh_repo.update_file(
+            pth,
+            msg,
+            cf_yml,
+            sha,
+            branch=branch,
+        )
+
     return True
 
 
-def remove_bot_automerge(repo):
-    yaml = _get_yaml_parser()
-
-    cf_yml = os.path.join(repo.working_dir, "conda-forge.yml")
-    if os.path.exists(cf_yml):
-        with open(cf_yml) as fp:
-            cfg = yaml.load(fp)
-    else:
-        cfg = {}
-
-    current_automerge_value = cfg.get("bot", {}).get("automerge", False)
-    if not current_automerge_value:
-        # already disabled
-        return False
-
-    # remove it from conda-forge.yml
-    del cfg["bot"]["automerge"]
-    if len(cfg["bot"]) == 0:
-        del cfg["bot"]
-    with open(cf_yml, "w") as fp:
-        yaml.dump(cfg, fp)
-
-    # now commit
-    repo.index.add([cf_yml])
-    author = Actor(
-        "conda-forge-webservices[bot]",
-        "121827174+conda-forge-webservices[bot]@users.noreply.github.com",
+def add_bot_automerge(*, gh_repo, pr_gh_repo, branch, gh):
+    return _process_bot_automerge(
+        gh_repo=gh_repo, pr_gh_repo=pr_gh_repo, action="add", branch=branch, gh=gh
     )
-    repo.index.commit(
-        with_action_url("[ci skip] [cf admin skip] ***NO_CI*** removed bot automerge"),
-        author=author,
+
+
+def remove_bot_automerge(*, gh_repo, pr_gh_repo, branch, gh):
+    return _process_bot_automerge(
+        gh_repo=gh_repo, pr_gh_repo=pr_gh_repo, action="remove", branch=branch, gh=gh
     )
-    return True
 
 
 def make_rerender_dummy_commit(repo, skip_ci=False):
