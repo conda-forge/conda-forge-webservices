@@ -1189,7 +1189,8 @@ def _get_cf_yml_contents_and_sha(gh_repo, ref):
 
 
 def _process_bot_automerge(*, gh_repo, pr_gh_repo, action, branch, gh):
-    cf_yml, _ = _get_cf_yml_contents_and_sha(gh_repo, gh_repo.default_branch)
+    _make_branch_via_api(pr_gh_repo, branch, gh_repo.default_branch, gh)
+    cf_yml, sha = _get_cf_yml_contents_and_sha(pr_gh_repo, branch)
     if cf_yml is None:
         cfg = {}
     else:
@@ -1224,9 +1225,6 @@ def _process_bot_automerge(*, gh_repo, pr_gh_repo, action, branch, gh):
         raise RuntimeError(
             f"Did not recognize action '{action}' for processing bot automerge!"
         )
-
-    _make_branch_via_api(pr_gh_repo, branch, gh_repo.default_branch, gh)
-    _, sha = _get_cf_yml_contents_and_sha(pr_gh_repo, branch)
 
     cf_yml = _yaml_safe_dumps(cfg)
 
