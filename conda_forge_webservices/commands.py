@@ -964,17 +964,10 @@ def _sync_default_branch(
 
 
 def make_admin_feedstock_branch_via_api(
-    gh, org_name, repo_name, default_branch, branch_name
+    gh, org_name, repo_name, default_branch, branch_name, start_point=None
 ):
-    """Check out the bot's fork of a feedstock on a new branch cut from upstream.
-
-    Makes the fork and syncs its default branch if needed. Yields the clone and
-    the account owning it. `gh` has to be a real account rather than the app,
-    since only an account can hold a fork. `default_branch` has to be the
-    feedstock's real default branch, since the fork's is renamed to match it;
-    the new branch is cut from `start_point`, a commit, if given, and from
-    upstream's `default_branch` otherwise.
-    """
+    """Makes a fork, branch, renaming the default branch if needed, and using
+    a different SHA as the starting point if so desired."""
     forked_user_gh = gh.get_user()
     forked_user = forked_user_gh.login
 
@@ -1008,11 +1001,15 @@ def make_admin_feedstock_branch_via_api(
         # remake with correct repo info
         forked_user_repo = gh.get_repo(f"{forked_user}/{repo_name}")
 
-    base_branch = forked_user_repo.parent.get_branch(default_branch)
+    if start_point is None:
+        base_branch = forked_user_repo.parent.get_branch(default_branch)
+        sha = base_branch.commit.sha
+    else:
+        sha = start_point
 
     forked_user_repo.create_git_ref(
         ref=f"refs/heads/{branch_name}",
-        sha=base_branch.commit.sha,
+        sha=sha,
     )
 
     return forked_user_repo, forked_user

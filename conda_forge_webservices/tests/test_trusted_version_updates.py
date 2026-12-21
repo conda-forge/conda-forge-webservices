@@ -602,24 +602,21 @@ def opening(monkeypatch):
             )
             seen["branch_name"] = branch_name
 
-        def __enter__(self):
-            return "git repo", "conda-forge-admin"
-
-        def __exit__(self, *args):
-            return False
+        def __call__(self):
+            return "gh repo", "conda-forge-admin"
 
     def _open(repo, git_repo, forked_user, branch_name, **kwargs):
         seen["open_admin_pr"] = kwargs
         return seen["pr"]
 
-    def _dummy(git_repo, skip_ci):
+    def _dummy(git_repo, branch, skip_ci):
         seen["skip_ci"] = skip_ci
 
     monkeypatch.setenv("GH_TOKEN", "conda-forge-admin's token")
     monkeypatch.setattr(tvu.github, "Github", _UserGitHub)
-    monkeypatch.setattr(tvu, "admin_feedstock_branch", _Branch)
+    monkeypatch.setattr(tvu, "make_admin_feedstock_branch_via_api", _Branch)
     monkeypatch.setattr(tvu, "open_admin_pr", _open)
-    monkeypatch.setattr(tvu, "make_rerender_dummy_commit", _dummy)
+    monkeypatch.setattr(tvu, "make_rerender_dummy_commit_via_api", _dummy)
     monkeypatch.setattr(tvu, "dispatch_version_update", lambda *a, **kw: RUN)
     return seen
 
