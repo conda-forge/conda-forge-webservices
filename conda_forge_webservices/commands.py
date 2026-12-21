@@ -707,6 +707,9 @@ def issue_comment(
                         gh=gh,
                     )
                 except Exception as e:
+                    LOGGER.error(
+                        "Error in making add/remove bot automerge PR!", exc_info=e
+                    )
                     comment_msg = "add bot automerge"
                     if isinstance(e, BadCondaForgeYmlError):
                         err_msg = "found a misformatted conda-forge.yml"
@@ -733,6 +736,9 @@ def issue_comment(
                         gh=gh,
                     )
                 except Exception as e:
+                    LOGGER.error(
+                        "Error in making add/remove bot automerge PR!", exc_info=e
+                    )
                     comment_msg = "remove bot automerge"
                     if isinstance(e, BadCondaForgeYmlError):
                         err_msg = "found a misformatted conda-forge.yml"
