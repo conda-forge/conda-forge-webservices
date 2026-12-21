@@ -498,6 +498,9 @@ def _issue_has_attached_prs(issue):
             # a pull_request attribute
             if (
                 event.source.issue.pull_request is not None
+                and event.source.issue.as_pull_request()
+                .head.ref.split("/")[-1]
+                .startswith("conda_forge_admin_")
                 and event.source.issue.state == "open"
                 and event.source.issue.repository.full_name
                 == issue.repository.full_name
@@ -599,6 +602,7 @@ def issue_comment(
         app_issue.create_comment(message)
         if UPDATE_TEAM_MSG.search(title):
             app_issue.edit(state="closed")
+        return
 
     if _issue_has_attached_prs(app_issue):
         message = textwrap.dedent(
