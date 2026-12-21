@@ -496,7 +496,12 @@ def _issue_has_attached_prs(issue):
         if event.event == "cross-referenced" and event.source and event.source.issue:
             # In GitHub's API, PRs are returned as Issue objects with
             # a pull_request attribute
-            if event.source.issue.pull_request is not None:
+            if (
+                event.source.issue.pull_request is not None
+                and event.source.issue.state == "open"
+                and event.source.issue.repository.full_name
+                == issue.repository.full_name
+            ):
                 return True
 
     return False
