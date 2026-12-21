@@ -558,7 +558,7 @@ def test_rerender_failure(
 
 @mock.patch("conda_forge_webservices.commands._sync_default_branch")
 @mock.patch("conda_forge_webservices.commands.get_app_token_for_webservices_only")
-@mock.patch("conda_forge_webservices.commands.make_rerender_dummy_commit")
+@mock.patch("conda_forge_webservices.commands.make_rerender_dummy_commit_via_api")
 @mock.patch("conda_forge_webservices.commands.update_version")
 @mock.patch("conda_forge_webservices.commands.make_noarch")
 @mock.patch("conda_forge_webservices.commands.relint")
@@ -601,7 +601,7 @@ def test_update_version_failure(
 
 @mock.patch("conda_forge_webservices.commands._sync_default_branch")
 @mock.patch("conda_forge_webservices.commands.get_app_token_for_webservices_only")
-@mock.patch("conda_forge_webservices.commands.make_rerender_dummy_commit")
+@mock.patch("conda_forge_webservices.commands.make_rerender_dummy_commit_via_api")
 @mock.patch("conda_forge_webservices.commands.convert_v1")
 @mock.patch("conda_forge_webservices.commands.make_noarch")
 @mock.patch("conda_forge_webservices.commands.relint")
@@ -831,7 +831,7 @@ def test_update_version_lets_the_updater_find_the_version(gh):
 
 @mock.patch("conda_forge_webservices.commands.get_app_token_for_webservices_only")
 @mock.patch("conda_forge_webservices.commands.update_version")
-@mock.patch("conda_forge_webservices.commands.make_rerender_dummy_commit")
+@mock.patch("conda_forge_webservices.commands.make_rerender_dummy_commit_via_api")
 @mock.patch("conda_forge_webservices.commands.github.Github")
 @mock.patch("conda_forge_webservices.commands.get_gh_client")
 @mock.patch("conda_forge_webservices.commands.Repo")
