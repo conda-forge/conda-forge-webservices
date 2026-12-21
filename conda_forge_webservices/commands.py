@@ -1169,16 +1169,6 @@ def _make_branch_via_api(gh_repo, branch, default_branch, gh):
     )
 
 
-def _yaml_safe_load(stream):
-    return YAML(typ="safe", pure=True).load(stream)
-
-
-def _yaml_safe_dumps(cfg):
-    f = io.StringIO()
-    YAML(typ="safe", pure=True).dump(cfg, f)
-    return f.getvalue()
-
-
 def _get_cf_yml_contents_and_sha(gh_repo, ref):
     try:
         resp = gh_repo.get_contents("conda-forge.yml", ref=ref)
@@ -1189,12 +1179,14 @@ def _get_cf_yml_contents_and_sha(gh_repo, ref):
 
 
 def _process_bot_automerge(*, gh_repo, pr_gh_repo, action, branch, gh):
+    yaml = _get_yaml_parser()
+
     _make_branch_via_api(pr_gh_repo, branch, gh_repo.default_branch, gh)
     cf_yml, sha = _get_cf_yml_contents_and_sha(pr_gh_repo, branch)
     if cf_yml is None:
         cfg = {}
     else:
-        cfg = _yaml_safe_load(cf_yml)
+        cfg = yaml.load(cf_yml)
 
     current_automerge_value = cfg.get("bot", {}).get("automerge", False)
     if action == "add":
@@ -1226,7 +1218,9 @@ def _process_bot_automerge(*, gh_repo, pr_gh_repo, action, branch, gh):
             f"Did not recognize action '{action}' for processing bot automerge!"
         )
 
-    cf_yml = _yaml_safe_dumps(cfg)
+    f = io.StringIO()
+    yaml.dump(cfg, f)
+    cf_yml = f.getvalue()
 
     pth = "conda-forge.yml"
     msg = with_action_url(
