@@ -1530,8 +1530,12 @@ def dispatch_version_update(full_name, pr_num, input_ver, dispatch_ref=None):
 
 def make_noarch(gh_repo, branch):
     recipe_path, recipe_text, recipe_sha = _determine_recipe_path(gh_repo, branch)
-    if recipe_text is None or re.search(r"^\s+noarch:", recipe_text, re.M):
+    if recipe_text is None:
+        raise RuntimeError("recipe is empty so cannot make noarch!")
+
+    if re.search(r"^\s+noarch:", recipe_text, re.M):
         return False
+
     lines = [line for line in recipe_text.splitlines(keepends=True)]
     new_lines = []
     build_line = False
@@ -1546,7 +1550,9 @@ def make_noarch(gh_repo, branch):
     new_recipe_text = "".join(new_lines)
 
     if new_recipe_text == recipe_text:
-        return False
+        raise RuntimeError(
+            "Recipe could not be change for make noarch due to missing `build` section!"
+        )
 
     _write_file(
         gh_repo=gh_repo,
