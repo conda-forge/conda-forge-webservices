@@ -70,20 +70,9 @@ def _run_update_feedstock(org_name, repo_name):
     base_tree = repo.get_git_tree(parent.tree.sha)
 
     # read the latest commit on main of feedstock
-    # sometimes the webhook outpaces other bits of the API so we try a bit
-    for i in range(5):
-        try:
-            gh = get_gh_client()
-            fs_repo = gh.get_repo(f"{org_name}/{repo_name}")
-            fs_repo_commits = fs_repo.get_commits()
-            break
-        except Exception as e:
-            if i < 4:
-                time.sleep(0.050 * 2**i)
-                continue
-            else:
-                raise e
-    fs_sha = fs_repo_commits[0].sha
+    gh = get_gh_client()
+    fs_repo = gh.get_repo(f"{org_name}/{repo_name}")
+    fs_sha = fs_repo.get_commits()[0].sha
 
     # A submodule is represented by a gitlink tree entry.
     entries = [
@@ -134,6 +123,8 @@ def _run_update_feedstock(org_name, repo_name):
 def update_feedstock(org_name, repo_name):
     t0 = time.time()
 
+    # sometimes the webhook outpaces other bits of the API so we retry a bit
+    # also retry for conflicts
     for i in range(5):
         try:
             _run_update_feedstock(org_name, repo_name)
