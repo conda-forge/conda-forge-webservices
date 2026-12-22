@@ -1,4 +1,3 @@
-from git import Actor
 import github
 import io
 import os
@@ -37,7 +36,7 @@ NUM_GH_API_TRIES = 10
 
 pre = r"@conda-forge-(admin|linter)\s*[,:]?\s*"
 COMMAND_PREFIX = re.compile(pre, re.I)
-# ADD_NOARCH_MSG = re.compile(pre + "(please )?(add|make) `?noarch:? python`?", re.I)
+ADD_NOARCH_MSG = re.compile(pre + "(please )?(add|make) `?noarch:? python`?", re.I)
 RERENDER_MSG = re.compile(pre + "(please )?re-?render", re.I)
 RESTART_CI = re.compile(pre + "(please )?restart (build|builds|ci)", re.I)
 LINT_MSG = re.compile(pre + "(please )?(re-?)?lint", re.I)
@@ -339,7 +338,7 @@ def pr_detailed_comment(
     pr_commands = [LINT_MSG]
     if not is_staged_recipes:
         pr_commands += [
-            # ADD_NOARCH_MSG,
+            ADD_NOARCH_MSG,
             RERENDER_MSG,
             CONVERT_V1_MSG,
         ]
@@ -366,18 +365,31 @@ def pr_detailed_comment(
     changed_anything = False
     if not is_staged_recipes:
         do_noarch = do_rerender = do_convert_v1 = False
-        # if ADD_NOARCH_MSG.search(comment):
-        #     do_noarch = do_rerender = True
-        #     expected_changes.append("add noarch")
+        if ADD_NOARCH_MSG.search(comment):
+            do_noarch = do_rerender = True
         if RERENDER_MSG.search(comment):
             do_rerender = True
         if CONVERT_V1_MSG.search(comment):
             do_convert_v1 = True
 
         if do_noarch:
-            changed_anything |= make_noarch(repo)
+            gh = get_gh_client()
+            forked_user_gh_repo = gh.get_repo(f"{pr_owner}/{pr_repo}")
+            changed_anything |= make_noarch(forked_user_gh_repo, pr_branch)
 
     message = None
+
+    if do_noarch and (not changed_anything):
+        if message is None:
+            message = textwrap.dedent("""
+                Hi! This is the friendly automated conda-forge-webservice.
+                """)
+
+        message += textwrap.dedent("""
+
+            I tried to convert the recipe to `noarch:python` for you but ran into trouble.
+            Please ping conda-forge/core for further assistance.
+            """)  # ruff: ignore[line-too-long]
 
     rerender_error = False
     if not is_staged_recipes and do_rerender:
@@ -476,7 +488,7 @@ def issue_comment(
 
     issue_commands = [
         UPDATE_TEAM_MSG,
-        # ADD_NOARCH_MSG,
+        ADD_NOARCH_MSG,
         RERENDER_MSG,
         CONVERT_V1_MSG,
         ADD_BOT_AUTOMERGE,
@@ -486,7 +498,7 @@ def issue_comment(
         UPDATE_VERSION,
     ]
     send_pr_commands = [
-        # ADD_NOARCH_MSG,
+        ADD_NOARCH_MSG,
         RERENDER_MSG,
         CONVERT_V1_MSG,
         ADD_BOT_AUTOMERGE,
@@ -576,16 +588,17 @@ def issue_comment(
                 gh, org_name, repo_name, default_branch, forked_repo_branch
             )
 
-            # if ADD_NOARCH_MSG.search(text):
-            #     pr_title = "chore: Add noarch: python"
-            #     comment_msg = "made the recipe `noarch: python`"
-            #     to_close = ADD_NOARCH_MSG.search(title)
+            if ADD_NOARCH_MSG.search(text):
+                pr_title = "chore: Add noarch: python"
+                comment_msg = "made the recipe `noarch: python`"
+                to_close = ADD_NOARCH_MSG.search(title)
 
-            #     changed_anything |= make_noarch(git_repo)
-            #     do_rerender = True
-            #     changed_anything |= make_rerender_dummy_commit(git_repo)
-            # elif RERENDER_MSG.search(text):
-            if RERENDER_MSG.search(text):
+                changed_anything |= make_noarch(forked_user_gh_repo, forked_repo_branch)
+                do_rerender = True
+                changed_anything |= make_rerender_dummy_commit_via_api(
+                    forked_user_gh_repo, forked_repo_branch
+                )
+            elif RERENDER_MSG.search(text):
                 pr_title = "chore: rerender"
                 comment_msg = "started rerendering the recipe"
                 to_close = RERENDER_MSG.search(title)
@@ -994,18 +1007,49 @@ def restart_pull_request_ci(repo, pr_num):
     pull.edit(state="open")
 
 
-def _determine_recipe_path(repo):
-    """Determine v1 or v0 path."""
-    recipe_path = os.path.join(repo.working_dir, "recipe", "meta.yaml")
-    if os.path.exists(recipe_path):
-        return recipe_path
-    v1_recipe_path = os.path.join(repo.working_dir, "recipe", "recipe.yaml")
-    if os.path.exists(v1_recipe_path):
-        return v1_recipe_path
-    return None
+def _get_file_contents_and_sha(gh_repo, ref, fname) -> tuple[str | None, str | None]:
+    try:
+        resp = gh_repo.get_contents(fname, ref=ref)
+        resp_type = "dir" if isinstance(resp, Sequence) else resp.type
+        if resp_type != "file":
+            return None, None
+        return resp.decoded_content.decode("utf-8"), resp.sha
+    except github.GithubException as e:
+        _test_and_raise_besides_file_not_exists(e)
+        return None, None
 
 
-def _update_user(repo, user, action: Literal["add", "remove"] = "add"):
+def _write_file(*, gh_repo, ref, pth, value, msg, sha):
+    if sha is None:
+        gh_repo.create_file(
+            pth,
+            msg,
+            value,
+            branch=ref,
+        )
+    else:
+        gh_repo.update_file(
+            pth,
+            msg,
+            value,
+            sha,
+            branch=ref,
+        )
+
+
+def _determine_recipe_path(gh_repo, branch):
+    recipe_path = "recipe/meta.yaml"
+    recipe_text, recipe_sha = _get_file_contents_and_sha(gh_repo, branch, recipe_path)
+    if recipe_text is None:
+        recipe_path = "recipe/recipe.yaml"
+        recipe_text, recipe_sha = _get_file_contents_and_sha(
+            gh_repo, branch, recipe_path
+        )
+
+    return recipe_path, recipe_text, recipe_sha
+
+
+def _update_user(gh_repo, branch, user, action: Literal["add", "remove"] = "add"):
     # a feedstock has user names in three spots as of 2021/06/19
     # 1. the recipe maintainers section
     # 2. the CODEOWNERS file
@@ -1016,26 +1060,26 @@ def _update_user(repo, user, action: Literal["add", "remove"] = "add"):
     # adjust those easily enough.
     # Those happen to also be the only locations where adding a user really matters.
 
-    recipe_path = _determine_recipe_path(repo)
-    if not recipe_path or not os.path.exists(recipe_path):
-        LOGGER.debug("No recipe found at %s", repo.working_dir)
+    verb = "added" if action == "add" else "removed"
+
+    recipe_path, recipe_text, recipe_sha = _determine_recipe_path(gh_repo, branch)
+
+    if recipe_text is None:
+        LOGGER.debug("No recipe found!")
         return None
-    co_path = os.path.join(repo.working_dir, ".github", "CODEOWNERS")
+
     yaml = _get_yaml_parser()
 
     # get the current maintainers and see if we can return early
     with io.StringIO() as fp_out:
-        with open(recipe_path) as fp_in:
-            extra_section = False
-            for line in fp_in:
-                if line.strip().startswith("extra:"):
-                    if extra_section:
-                        raise ValueError(
-                            "team update failed due to > 1 'extra:' sections"
-                        )
-                    extra_section = True
+        extra_section = False
+        for line in recipe_text.splitlines(keepends=True):
+            if line.strip().startswith("extra:"):
                 if extra_section:
-                    fp_out.writelines([line])
+                    raise ValueError("team update failed due to > 1 'extra:' sections")
+                extra_section = True
+            if extra_section:
+                fp_out.writelines([line])
         fp_out.seek(0)
         data = yaml.load(fp_out)
 
@@ -1049,42 +1093,11 @@ def _update_user(repo, user, action: Literal["add", "remove"] = "add"):
         print("User %s is not present, can't remove", user)
         return False
 
-    if os.path.exists(co_path):
-        # do code owners first
-        with open(co_path) as fp:
-            lines = [ln.strip() for ln in fp.readlines()]
-
-        # get any current lines with "* " at the front
-        co_lines = []
-        other_lines = []
-        for i in range(len(lines)):
-            if lines[i].startswith("* "):
-                co_lines.append(lines[i])
-            else:
-                other_lines.append(lines[i])
-        if action == "add":
-            all_users = ["@" + user]
-        else:
-            all_users = []
-        for co_line in co_lines:
-            parts = co_line.split("*", 1)
-            if len(parts) > 1:
-                this_line_users = parts[1].strip().split(" ")
-                if action == "remove":
-                    this_line_users = [
-                        u for u in this_line_users if u.lower() != f"@{user.lower()}"
-                    ]
-                all_users.extend(this_line_users)
-        other_lines = ["* " + " ".join(all_users), *other_lines]
-        with open(co_path, "w") as fp:
-            fp.write("\n".join(other_lines))
-
     # now the recipe
     # we cannot use yaml because sometimes reading a recipe via the yaml
     # is impossible or lossy
     # so we have to parse it directly :/
-    with open(recipe_path) as fp:
-        lines = fp.read().splitlines()
+    lines = recipe_text.splitlines()
     new_lines = []
     found_extra = False
     found_rm = False
@@ -1116,24 +1129,56 @@ def _update_user(repo, user, action: Literal["add", "remove"] = "add"):
         LOGGER.debug("Didn't apply any changes")
         return None
 
-    with open(recipe_path, "w") as fp:
-        fp.write("\n".join(new_lines) + "\n")
+    new_recipe_text = "\n".join(new_lines) + "\n"
+    _write_file(
+        gh_repo=gh_repo,
+        ref=branch,
+        pth=recipe_path,
+        value=new_recipe_text,
+        msg=with_action_url(f"[ci skip] {verb} user {user} to recipe"),
+        sha=recipe_sha,
+    )
 
-    # and commit
-    repo.index.add([recipe_path])
-    if os.path.exists(co_path):
-        repo.index.add([co_path])
-    author = Actor(
-        "conda-forge-webservices[bot]",
-        "121827174+conda-forge-webservices[bot]@users.noreply.github.com",
-    )
-    # do not @-mention users in commit messages - it causes lots of
-    # extra notifications
-    verb = "added" if action == "add" else "removed"
-    repo.index.commit(
-        with_action_url(f"[ci skip] {verb} user {user}"),
-        author=author,
-    )
+    # now do CODEOWNERS
+    co_path = ".github/CODEOWNERS"
+    co_text, co_sha = _get_file_contents_and_sha(gh_repo, branch, ".github/CODEOWNERS")
+
+    if co_text is not None:
+        lines = [ln.strip() for ln in co_text.splitlines()]
+
+        # get any current lines with "* " at the front
+        co_lines = []
+        other_lines = []
+        for i in range(len(lines)):
+            if lines[i].startswith("* "):
+                co_lines.append(lines[i])
+            else:
+                other_lines.append(lines[i])
+        if action == "add":
+            all_users = ["@" + user]
+        else:
+            all_users = []
+        for co_line in co_lines:
+            parts = co_line.split("*", 1)
+            if len(parts) > 1:
+                this_line_users = parts[1].strip().split(" ")
+                if action == "remove":
+                    this_line_users = [
+                        u for u in this_line_users if u.lower() != f"@{user.lower()}"
+                    ]
+                all_users.extend(this_line_users)
+        other_lines = ["* " + " ".join(all_users), *other_lines]
+
+        new_co_text = "\n".join(other_lines)
+        _write_file(
+            gh_repo=gh_repo,
+            ref=branch,
+            pth=co_path,
+            value=new_co_text,
+            msg=with_action_url(f"[ci skip] {verb} user {user} to {co_path}"),
+            sha=co_sha,
+        )
+
     LOGGER.debug("%s user %s", verb, user)
     return True
 
@@ -1468,28 +1513,30 @@ def dispatch_version_update(full_name, pr_num, input_ver, dispatch_ref=None):
     return running.html_url
 
 
-def make_noarch(repo):
-    meta_yaml = _determine_recipe_path(repo)
-    if meta_yaml is None:
+def make_noarch(gh_repo, branch):
+    recipe_path, recipe_text, recipe_sha = _determine_recipe_path(gh_repo, branch)
+    if recipe_text is None:
         return False
-    with open(meta_yaml) as fh:
-        lines = [line for line in fh]
-    with open(meta_yaml, "w") as fh:
+    lines = [line for line in recipe_text.splitlines(keepends=True)]
+    new_lines = []
+    build_line = False
+    for line in lines:
+        if build_line:
+            spaces = len(line) - len(line.lstrip())
+            line = "{}noarch: python\n{}".format(" " * spaces, line)
         build_line = False
-        for line in lines:
-            if build_line:
-                spaces = len(line) - len(line.lstrip())
-                line = "{}noarch: python\n{}".format(" " * spaces, line)
-            build_line = False
-            if line.rstrip() == "build:":
-                build_line = True
-            fh.write(line)
-    repo.index.add([meta_yaml])
-    author = Actor(
-        "conda-forge-webservices[bot]",
-        "121827174+conda-forge-webservices[bot]@users.noreply.github.com",
+        if line.rstrip() == "build:":
+            build_line = True
+        new_lines.append(line)
+    new_recipe_text = "".join(new_lines)
+    _write_file(
+        gh_repo=gh_repo,
+        ref=branch,
+        pth=recipe_path,
+        value=new_recipe_text,
+        msg=with_action_url("feat: add noarch:python"),
+        sha=recipe_sha,
     )
-    repo.index.commit(with_action_url("Add noarch:python option"), author=author)
     return True
 
 
