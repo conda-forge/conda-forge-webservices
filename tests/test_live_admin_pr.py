@@ -35,7 +35,6 @@ def test_live_admin_pr(skip_if_no_tokens):
 
     pr = None
     forked_user = None
-    work_dir = None
     try:
         forked_user_gh_repo, forked_user = make_admin_feedstock_branch_via_api(
             gh, REPO_OWNER, REPO_NAME, default_branch, branch
@@ -54,8 +53,6 @@ def test_live_admin_pr(skip_if_no_tokens):
             body=("Opened by the conda-forge-webservices live tests. Safe to close."),
             draft=True,
         )
-
-        assert not os.path.exists(work_dir)
 
         assert pr.state == "open"
         assert pr.draft
