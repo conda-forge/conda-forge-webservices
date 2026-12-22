@@ -70,7 +70,6 @@ def _run_update_feedstock(org_name, repo_name):
     base_tree = repo.get_git_tree(parent.tree.sha)
 
     # read the latest commit on main of feedstock
-    gh = get_gh_client()
     fs_repo = gh.get_repo(f"{org_name}/{repo_name}")
     fs_sha = fs_repo.get_commits()[0].sha
 
