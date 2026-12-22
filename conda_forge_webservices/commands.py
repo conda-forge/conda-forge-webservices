@@ -593,7 +593,17 @@ def issue_comment(
                 comment_msg = "made the recipe `noarch: python`"
                 to_close = ADD_NOARCH_MSG.search(title)
 
-                make_noarch_ok = make_noarch(forked_user_gh_repo, forked_repo_branch)
+                make_noarch_ok = False
+                try:
+                    make_noarch_ok = make_noarch(
+                        forked_user_gh_repo, forked_repo_branch
+                    )
+                except Exception as e:
+                    LOGGER.error("Error in making recipe `noarch:python`", exc_info=e)
+                    comment_msg = "make the recipe `noarch: python`"
+                    err_msg = "encountered an exception"
+                    to_close = False
+
                 if make_noarch_ok:
                     do_rerender = True
                     changed_anything |= make_noarch_ok
