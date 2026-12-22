@@ -273,11 +273,12 @@ def pr_detailed_comment(
     if not (repo_name.endswith("-feedstock") or is_allowed_cmd):
         return
 
+    gh = get_gh_client()
+    repo = gh.get_repo(f"{org_name}/{repo_name}")
+    pull = repo.get_pull(int(pr_num))
+
     command_found = False
     if not is_allowed_cmd:
-        gh = get_gh_client()
-        repo = gh.get_repo(f"{org_name}/{repo_name}")
-        pull = repo.get_pull(int(pr_num))
         if pull.head.repo.full_name.split("/")[0] == "conda-forge":
             if (
                 "upload_on_branch" not in _get_conda_forge_yml(org_name, repo_name)
@@ -300,6 +301,23 @@ def pr_detailed_comment(
                         f"repo {pull.head.repo.full_name}",
                     )
                 return
+
+    # for PRs not on forks, we do not run commands
+    if pull.head.repo.full_name.split("/")[0] == "conda-forge":
+        message = textwrap.dedent("""
+                Hi! This is the friendly automated conda-forge-webservice.
+
+                We do not allow admin commands on non-fork PRs.
+
+                Have a great day!
+                """)
+        try:
+            pull.create_issue_comment(message)
+        except github.GithubException:
+            LOGGER.warning(
+                f"PR from branch warning failure for repo {pull.head.repo.full_name}",
+            )
+        return
 
     if PING_TEAM.search(comment):
         command_found = True
@@ -328,16 +346,6 @@ def pr_detailed_comment(
             I was asked to ping @conda-forge/{team} and so here I am doing that.
             """)
         pull.create_issue_comment(message)
-
-    # for PRs not on forks, only real people w/ permissions can do things besides
-    # pinging a team
-    gh = get_gh_client()
-    repo = gh.get_repo(f"{org_name}/{repo_name}")
-    if pr_owner == org_name and (
-        (actor in BOT_ACTORS)
-        or (_get_user_permission(repo, actor) not in ["write", "admin"])
-    ):
-        return
 
     if RESTART_CI.search(comment):
         command_found = True
