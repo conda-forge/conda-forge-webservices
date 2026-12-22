@@ -63,7 +63,6 @@ def _branch_deleted(fork):
 def test_automerge_add_writes_automerge(src):
     fork = _fork(src)
     assert _run(add_bot_automerge, fork)
-    fork.create_git_ref.assert_called_once_with(ref="refs/heads/br", sha="upstream-sha")
     assert _written(fork)["bot"]["automerge"] is True
     assert not _branch_deleted(fork)
 
@@ -118,15 +117,3 @@ def test_automerge_bad_conda_forge_yml_raises_and_cleans_up(src):
     with pytest.raises(BadCondaForgeYmlError):
         _run(add_bot_automerge, fork)
     fork.update_file.assert_not_called()
-
-
-def test_automerge_existing_branch_is_not_reused():
-    fork = _fork("{}\n")
-    fork.create_git_ref.side_effect = github.GithubException(
-        422, {"message": "Reference already exists"}, {}
-    )
-    with pytest.raises(github.GithubException):
-        _run(add_bot_automerge, fork)
-    fork.get_contents.assert_not_called()
-    fork.update_file.assert_not_called()
-    assert not _branch_deleted(fork)

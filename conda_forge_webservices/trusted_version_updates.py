@@ -31,9 +31,9 @@ from conda.exceptions import InvalidVersionSpec
 from conda.models.version import VersionOrder
 
 from conda_forge_webservices.commands import (
-    admin_feedstock_branch,
     dispatch_version_update,
-    make_rerender_dummy_commit,
+    make_admin_feedstock_branch_via_api,
+    make_rerender_dummy_commit_via_api,
     open_admin_pr,
 )
 from conda_forge_webservices.trusted_publishing import (
@@ -44,7 +44,9 @@ from conda_forge_webservices.trusted_publishing import (
     parse_publishers,
     verify_token,
 )
-from conda_forge_webservices.utils import TRUSTED_PUBLISHING_MARKER
+from conda_forge_webservices.utils import (
+    TRUSTED_PUBLISHING_MARKER,
+)
 
 LOGGER = logging.getLogger("conda_forge_webservices.trusted_version_updates")
 
@@ -395,6 +397,18 @@ def _requester(claims: dict[str, Any]) -> str:
     return text
 
 
+def _delete_admin_feedstock_branch(forked_user_gh_repo, branch_name):
+    try:
+        forked_user_gh_repo.get_git_ref(f"heads/{branch_name}").delete()
+    except github.GithubException:
+        LOGGER.warning(
+            "could not delete branch '%s' of '%s'",
+            branch_name,
+            forked_user_gh_repo.full_name,
+            exc_info=True,
+        )
+
+
 def open_version_update_pr(request: Authorized) -> dict[str, Any]:
     """Open the draft pull request and set the version updater going on it.
 
@@ -408,18 +422,20 @@ def open_version_update_pr(request: Authorized) -> dict[str, Any]:
     repo = gh.get_repo(f"conda-forge/{request.feedstock}")
     branch_name = f"version-update-{request.version}-{uuid.uuid4().hex[:8]}"
 
-    with admin_feedstock_branch(
+    forked_user_gh_repo, forked_user = make_admin_feedstock_branch_via_api(
         gh,
         "conda-forge",
         request.feedstock,
         request.default_branch,
         branch_name,
         start_point=request.sha,
-    ) as (git_repo, forked_user):
-        make_rerender_dummy_commit(git_repo, skip_ci=True)
+    )
+    try:
+        make_rerender_dummy_commit_via_api(
+            forked_user_gh_repo, branch_name, skip_ci=True
+        )
         pr = open_admin_pr(
             repo,
-            git_repo,
             forked_user,
             branch_name,
             base=request.branch,
@@ -433,8 +449,11 @@ def open_version_update_pr(request: Authorized) -> dict[str, Any]:
                 f"{TRUSTED_PUBLISHING_MARKER}\n"
             ),
             draft=True,
-            push_branch_to_origin=True,
         )
+    except Exception:
+        if forked_user_gh_repo is not None:
+            _delete_admin_feedstock_branch(forked_user_gh_repo, branch_name)
+        raise
 
     try:
         run = dispatch_version_update(
