@@ -48,8 +48,8 @@ ADD_BOT_AUTOMERGE = re.compile(pre + "(please )?(add|enable) bot auto-?merge", r
 REMOVE_BOT_AUTOMERGE = re.compile(
     pre + "(please )?(remove|delete|stop|disable) bot auto-?merge", re.I
 )
-# ADD_USER = re.compile(pre + r"(please )?add user @(?P<user>\S+)$", re.I)
-# REMOVE_USER = re.compile(pre + r"(please )?remove user @(?P<user>\S+)$", re.I)
+ADD_USER = re.compile(pre + r"(please )?add user @(?P<user>\S+)$", re.I)
+REMOVE_USER = re.compile(pre + r"(please )?remove user @(?P<user>\S+)$", re.I)
 UPDATE_VERSION = re.compile(
     pre + r"(please )?update (the )?version",
     re.I,
@@ -503,8 +503,8 @@ def issue_comment(
         RERENDER_MSG,
         CONVERT_V1_MSG,
         ADD_BOT_AUTOMERGE,
-        # ADD_USER,
-        # REMOVE_USER,
+        ADD_USER,
+        REMOVE_USER,
         REMOVE_BOT_AUTOMERGE,
         UPDATE_VERSION,
     ]
@@ -513,8 +513,8 @@ def issue_comment(
         RERENDER_MSG,
         CONVERT_V1_MSG,
         ADD_BOT_AUTOMERGE,
-        # ADD_USER,
-        # REMOVE_USER,
+        ADD_USER,
+        REMOVE_USER,
         REMOVE_BOT_AUTOMERGE,
         UPDATE_VERSION,
     ]
@@ -716,63 +716,65 @@ def issue_comment(
                     else:
                         err_msg = "encountered an exception"
                     to_close = False
-            # elif ADD_USER.search(text) or REMOVE_USER.search(text):
-            #     if m := (ADD_USER.search(title) or ADD_USER.search(comment)):
-            #         verb, past_verb, gerund = "add", "added", "adding"
-            #         user = m.group("user")
-            #     elif m := (REMOVE_USER.search(title) or REMOVE_USER.search(comment)):
-            #         verb, past_verb, gerund = "remove", "removed", "removing"
-            #         user = m.group("user")
-            #     else:
-            #         verb, past_verb, gerund = None, None, None
-            #         user = None
-            #     comment_msg = f"{past_verb} user @{user}"
+            elif ADD_USER.search(text) or REMOVE_USER.search(text):
+                if m := (ADD_USER.search(title) or ADD_USER.search(comment)):
+                    verb, past_verb, gerund = "add", "added", "adding"
+                    user = m.group("user")
+                elif m := (REMOVE_USER.search(title) or REMOVE_USER.search(comment)):
+                    verb, past_verb, gerund = "remove", "removed", "removing"
+                    user = m.group("user")
+                else:
+                    verb, past_verb, gerund = None, None, None
+                    user = None
+                comment_msg = f"{past_verb} user @{user}"
 
-            #     if user is None:
-            #         err_msg = (
-            #             "the user to process in the feedstock could not be found "
-            #             "from the issue title or text"
-            #         )
-            #         to_close = False
-            #     else:
-            #         if verb == "add":
-            #             handled_user = add_user(git_repo, user)
-            #         else:
-            #             handled_user = remove_user(git_repo, user)
-            #         if handled_user is None:
-            #             err_msg = (
-            #                 "the recipe file and/or CODEOWNERS file could "
-            #                 "not be found or parsed properly when processing "
-            #                 f"user @{user} in the feedstock"
-            #             )
-            #             to_close = False
-            #         else:
-            #             if not handled_user:
-            #                 if verb == "add":
-            #                     err_msg = f"the recipe already has maintainer @{user}"
-            #                 else:
-            #                     err_msg = (
-            #                         f"the recipe doesn't have maintainer @{user}"
-            #                     )
-            #                 to_close = True
-            #             else:
-            #                 do_rerender = False
-            #                 check_bump_build = False
-            #                 pr_title = f"[ci skip] {gerund} user @{user}"
-            #                 to_close = ADD_USER.search(title) or REMOVE_USER.search(
-            #                     title
-            #                 )
-            #                 extra_msg = (
-            #                     f"\n\nMerge this PR to {verb} the user. Please do not rerender "  # ruff: ignore[line-too-long]
-            #                     "this PR or change it in any way. It has `[ci skip]` in "  # ruff: ignore[line-too-long]
-            #                     "the commit message to avoid pushing a new build and so "  # ruff: ignore[line-too-long]
-            #                     "the build configuration in the feedstock should not be "  # ruff: ignore[line-too-long]
-            #                     "changed.\n\nPlease contact [conda-forge/core](https://"
-            #                     "conda-forge.org/docs/maintainer/maintainer_faq.html"
-            #                     "#mfaq-contact-core) to have this PR merged, if the "
-            #                     "maintainer is unresponsive."
-            #                 )
-            #                 changed_anything |= handled_user
+                if user is None:
+                    err_msg = (
+                        "the user to process in the feedstock could not be found "
+                        "from the issue title or text"
+                    )
+                    to_close = False
+                else:
+                    if verb == "add":
+                        handled_user = add_user(
+                            forked_user_gh_repo, forked_repo_branch, user
+                        )
+                    else:
+                        handled_user = remove_user(
+                            forked_user_gh_repo, forked_repo_branch, user
+                        )
+                    if handled_user is None:
+                        err_msg = (
+                            "the recipe file and/or CODEOWNERS file could "
+                            "not be found or parsed properly when processing "
+                            f"user @{user} in the feedstock"
+                        )
+                        to_close = False
+                    else:
+                        if not handled_user:
+                            if verb == "add":
+                                err_msg = f"the recipe already has maintainer @{user}"
+                            else:
+                                err_msg = f"the recipe doesn't have maintainer @{user}"
+                            to_close = True
+                        else:
+                            do_rerender = False
+                            check_bump_build = False
+                            pr_title = f"[ci skip] {gerund} user @{user}"
+                            to_close = ADD_USER.search(title) or REMOVE_USER.search(
+                                title
+                            )
+                            extra_msg = (
+                                f"\n\nMerge this PR to {verb} the user. Please do not rerender "  # ruff: ignore[line-too-long]
+                                "this PR or change it in any way. It has `[ci skip]` in "  # ruff: ignore[line-too-long]
+                                "the commit message to avoid pushing a new build and so "  # ruff: ignore[line-too-long]
+                                "the build configuration in the feedstock should not be "  # ruff: ignore[line-too-long]
+                                "changed.\n\nPlease contact [conda-forge/core](https://"
+                                "conda-forge.org/docs/maintainer/maintainer_faq.html"
+                                "#mfaq-contact-core) to have this PR merged, if the "
+                                "maintainer is unresponsive."
+                            )
+                            changed_anything |= handled_user
 
             if changed_anything:
                 pr_message = textwrap.dedent("""
@@ -1207,11 +1209,19 @@ def _update_user(gh_repo, branch, user, action: Literal["add", "remove"] = "add"
 
 
 def add_user(repo, branch, user):
-    return _update_user(repo, branch, user, action="add")
+    try:
+        return _update_user(repo, branch, user, action="add")
+    except Exception as e:
+        LOGGER.warning("Could not add user!", exc_info=e)
+        return None
 
 
 def remove_user(repo, branch, user):
-    return _update_user(repo, branch, user, action="remove")
+    try:
+        return _update_user(repo, branch, user, action="remove")
+    except Exception as e:
+        LOGGER.warning("Could not remove user!", exc_info=e)
+        return None
 
 
 def _get_cf_yml_contents_and_sha(gh_repo, ref):

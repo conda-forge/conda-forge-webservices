@@ -345,7 +345,7 @@ def test_pr_command_triggers(
                 "@conda-forge-linter, lint. and can someone refresh the team?",
             ],
         ),
-        pytest.param(
+        (
             "add_user",
             [
                 "@conda-forge-admin, please add user @blah",
@@ -359,9 +359,8 @@ def test_pr_command_triggers(
                 "please add user @blah, @conda-forge-admin",
                 "add user @blah, @conda-forge-admin",
             ],
-            marks=pytest.mark.xfail(reason="add user command is disabled"),
         ),
-        pytest.param(
+        (
             "remove_user",
             [
                 "@conda-forge-admin, please remove user @blah",
@@ -375,7 +374,6 @@ def test_pr_command_triggers(
                 "please remove user @blah, @conda-forge-admin",
                 "remove user @blah, @conda-forge-admin",
             ],
-            marks=pytest.mark.xfail(reason="remove user command is disabled"),
         ),
         (
             "convert_v1",
@@ -474,7 +472,7 @@ def test_issue_command_triggers(
         else:
             rerender_dummy_commit.assert_not_called()
         if command in (add_user, remove_user):
-            command.assert_called_with(pr_gh_repo, "blah")
+            assert command.call_args[0][-1] == "blah"
 
         rerender_dummy_commit.reset_mock()
         rerender_dummy_commit.return_value = True
@@ -499,7 +497,7 @@ def test_issue_command_triggers(
         else:
             rerender_dummy_commit.assert_not_called()
         if command in (add_user, remove_user):
-            command.assert_called_with(pr_gh_repo, "blah")
+            assert command.call_args[0][-1] == "blah"
 
         rerender_dummy_commit.reset_mock()
         rerender_dummy_commit.return_value = True
