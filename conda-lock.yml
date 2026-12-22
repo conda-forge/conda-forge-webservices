@@ -909,17 +909,17 @@ package:
   category: main
   optional: false
 - name: conda-libmamba-solver
-  version: 26.10.1
+  version: 26.12.0
   manager: conda
   platform: linux-64
   dependencies:
     boltons: '>=23.0.0'
     libmambapy: '>=2.3.2,!=2.6.2'
     python: ''
-  url: https://conda.anaconda.org/conda-forge/noarch/conda-libmamba-solver-26.10.1-pyh5ded981_0.conda
+  url: https://conda.anaconda.org/conda-forge/noarch/conda-libmamba-solver-26.12.0-pyh5ded981_0.conda
   hash:
-    md5: fedb27f18212bfee259650efdd8bde8c
-    sha256: 20138d0990d7a4c28a1b3ba8b53cd1baf44c8f5454ea25961515f72540ce8e8e
+    md5: b26167022b2b9d9e0491917d7c476548
+    sha256: 06ef7b989b04bdd9f4ab7b7963f9d18b897e43ba90faa0b82b89db88ba2f204d
   category: main
   optional: false
 - name: conda-lock
@@ -2043,15 +2043,15 @@ package:
   category: main
   optional: false
 - name: hyperframe
-  version: 6.1.0
+  version: 6.2.0
   manager: conda
   platform: linux-64
   dependencies:
-    python: '>=3.9'
-  url: https://conda.anaconda.org/conda-forge/noarch/hyperframe-6.1.0-pyhd8ed1ab_0.conda
+    python: '>=3.11'
+  url: https://conda.anaconda.org/conda-forge/noarch/hyperframe-6.2.0-pyhd8ed1ab_0.conda
   hash:
-    md5: 8e6923fc12f1fe8f8c4e5c9f343256ac
-    sha256: 77af6f5fe8b62ca07d09ac60127a30d9069fdc3c68d6b256754d0ffb1f7779f8
+    md5: 659474abd84fdbc9eaff597909c2333c
+    sha256: f575ce12ece5565df0e3e9c00c8a477deaf6c9953a2ec8d2658339c0aea75cb2
   category: main
   optional: false
 - name: icu
