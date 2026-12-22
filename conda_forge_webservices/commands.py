@@ -1,11 +1,9 @@
-from git import GitCommandError, Repo, Actor
+from git import Actor
 import github
 import io
 import os
 import re
 import time
-import shutil
-import tempfile
 import textwrap
 import uuid
 from ruamel.yaml import YAML
@@ -13,7 +11,6 @@ import requests
 from requests.exceptions import RequestException
 import logging
 from collections.abc import Mapping, Sequence
-from contextlib import contextmanager
 from typing import Literal
 
 # from .utils import tmp_directory
@@ -32,12 +29,10 @@ from .utils import (
 )
 from ._version import __version__
 from conda_forge_webservices.tokens import (
-    get_app_token_for_webservices_only,
     get_gh_client,
 )
 
 LOGGER = logging.getLogger("conda_forge_webservices.commands")
-NUM_GIT_CLONE_TRIES = 10
 NUM_GH_API_TRIES = 10
 
 pre = r"@conda-forge-(admin|linter)\s*[,:]?\s*"
@@ -168,27 +163,6 @@ def add_reaction(
             LOGGER.info("add_reaction failed", exc_info=exc)
         else:
             raise exc
-
-
-def _attempt_git_clone(repo_url, feedstock_dir, pr_branch=None):
-    for git_try_num in range(NUM_GIT_CLONE_TRIES):
-        try:
-            if pr_branch is not None:
-                repo = Repo.clone_from(
-                    repo_url, feedstock_dir, branch=pr_branch, depth=1
-                )
-            else:
-                repo = Repo.clone_from(
-                    repo_url, feedstock_dir, branch=pr_branch, depth=1
-                )
-        except Exception as git_try_err:
-            if git_try_num == NUM_GIT_CLONE_TRIES - 1:
-                raise git_try_err
-        else:
-            time.sleep(0.050 * 2**git_try_num)
-            break
-
-    return repo
 
 
 def pr_comment(org_name, repo_name, issue_num, comment, comment_id=None, actor=None):
@@ -386,112 +360,72 @@ def pr_detailed_comment(
         repo = get_gh_client().get_repo(f"{org_name}/{repo_name}")
         add_reaction("rocket", repo, pr_num, comment_id, review_id)
 
-    tmp_dir = None
-    try:
-        tmp_dir = tempfile.mkdtemp("_recipe")
+    if LINT_MSG.search(comment):
+        relint(org_name, repo_name, pr_num)
 
-        gh_token = get_app_token_for_webservices_only()
-        feedstock_dir = os.path.join(tmp_dir, repo_name)
-        repo_url = (
-            f"https://x-access-token:{gh_token}@github.com/{pr_owner}/{pr_repo}.git"
+    changed_anything = False
+    if not is_staged_recipes:
+        do_noarch = do_rerender = do_convert_v1 = False
+        # if ADD_NOARCH_MSG.search(comment):
+        #     do_noarch = do_rerender = True
+        #     expected_changes.append("add noarch")
+        if RERENDER_MSG.search(comment):
+            do_rerender = True
+        if CONVERT_V1_MSG.search(comment):
+            do_convert_v1 = True
+
+        if do_noarch:
+            changed_anything |= make_noarch(repo)
+
+    message = None
+
+    rerender_error = False
+    if not is_staged_recipes and do_rerender:
+        try:
+            rerender_error = rerender(org_name + "/" + repo_name, int(pr_num))
+        except RequestException:
+            rerender_error = True
+
+    if rerender_error:
+        doc_url = (
+            "https://conda-forge.org/docs/maintainer/updating_pkgs.html"
+            "#rerendering-with-conda-smithy-locally"
         )
+        if message is None:
+            message = textwrap.dedent("""
+                Hi! This is the friendly automated conda-forge-webservice.
+                """)
 
-        repo = _attempt_git_clone(repo_url, feedstock_dir, pr_branch=pr_branch)
+        message += textwrap.dedent("""
 
-        if LINT_MSG.search(comment):
-            relint(org_name, repo_name, pr_num)
+            I tried to rerender for you but ran into an issue with kicking GitHub Actions to do the rerender.
+            Please ping conda-forge/core for further assistance. You can also try [re-rendering locally]({}).
+            """).format(doc_url)  # ruff: ignore[line-too-long]
 
-        changed_anything = False
-        expected_changes = []
-        if not is_staged_recipes:
-            do_noarch = do_rerender = do_convert_v1 = False
-            # if ADD_NOARCH_MSG.search(comment):
-            #     do_noarch = do_rerender = True
-            #     expected_changes.append("add noarch")
-            if RERENDER_MSG.search(comment):
-                do_rerender = True
-            if CONVERT_V1_MSG.search(comment):
-                do_convert_v1 = True
+    convert_v1_error = False
+    if not is_staged_recipes and do_convert_v1:
+        try:
+            convert_v1_error = convert_v1(org_name + "/" + repo_name, int(pr_num))
+        except RequestException:
+            convert_v1_error = True
 
-            if do_noarch:
-                changed_anything |= make_noarch(repo)
+    if convert_v1_error:
+        if message is None:
+            message = textwrap.dedent("""
+                Hi! This is the friendly automated conda-forge-webservice.
+                """)
 
-        message = None
-        if expected_changes:
-            if len(expected_changes) > 1:
-                expected_changes[-1] = "and " + expected_changes[-1]
-            joiner = ", " if len(expected_changes) > 2 else " "
-            changes_str = joiner.join(expected_changes)
+        message += textwrap.dedent("""
 
-            if changed_anything:
-                try:
-                    repo.remotes.origin.push()
-                except GitCommandError:
-                    message = textwrap.dedent("""
-                        Hi! This is the friendly automated conda-forge-webservice.
+            I tried to convert the recipe to v1 for you but ran into an issue with kicking GitHub Actions.
+            Please ping conda-forge/core for further assistance.
+            """)  # ruff: ignore[line-too-long]
 
-                        I tried to {} for you, but it looks like I wasn't able to push to the {} branch of {}/{}.
-                        Did you check the "Allow edits from maintainers" box?
-                        """).format(changes_str, pr_branch, pr_owner, pr_repo)  # ruff: ignore[line-too-long]
-                    pull.create_issue_comment(message)
-            else:
-                message = textwrap.dedent("""
-                    Hi! This is the friendly automated conda-forge-webservice.
-
-                    I tried to {} for you, but it looks like there was nothing to do.
-                    """).format(changes_str)
-
-        rerender_error = False
-        if not is_staged_recipes and do_rerender:
-            try:
-                rerender_error = rerender(org_name + "/" + repo_name, int(pr_num))
-            except RequestException:
-                rerender_error = True
-
-        if rerender_error:
-            doc_url = (
-                "https://conda-forge.org/docs/maintainer/updating_pkgs.html"
-                "#rerendering-with-conda-smithy-locally"
-            )
-            if message is None:
-                message = textwrap.dedent("""
-                    Hi! This is the friendly automated conda-forge-webservice.
-                    """)
-
-            message += textwrap.dedent("""
-
-                I tried to rerender for you but ran into an issue with kicking GitHub Actions to do the rerender.
-                Please ping conda-forge/core for further assistance. You can also try [re-rendering locally]({}).
-                """).format(doc_url)  # ruff: ignore[line-too-long]
-
-        convert_v1_error = False
-        if not is_staged_recipes and do_convert_v1:
-            try:
-                convert_v1_error = convert_v1(org_name + "/" + repo_name, int(pr_num))
-            except RequestException:
-                convert_v1_error = True
-
-        if convert_v1_error:
-            if message is None:
-                message = textwrap.dedent("""
-                    Hi! This is the friendly automated conda-forge-webservice.
-                    """)
-
-            message += textwrap.dedent("""
-
-                I tried to convert the recipe to v1 for you but ran into an issue with kicking GitHub Actions.
-                Please ping conda-forge/core for further assistance.
-                """)  # ruff: ignore[line-too-long]
-
-        if message is not None:
-            gh = get_gh_client()
-            gh_repo = gh.get_repo(f"{org_name}/{repo_name}")
-            pull = gh_repo.get_pull(int(pr_num))
-            pull.create_issue_comment(message)
-
-    finally:
-        if tmp_dir is not None:
-            shutil.rmtree(tmp_dir)
+    if message is not None:
+        gh = get_gh_client()
+        gh_repo = gh.get_repo(f"{org_name}/{repo_name}")
+        pull = gh_repo.get_pull(int(pr_num))
+        pull.create_issue_comment(message)
 
 
 # generated via AI
@@ -628,21 +562,20 @@ def issue_comment(
             return
 
         forked_repo_branch = f"conda_forge_admin_h{uuid.uuid4().hex[:6]}_{issue_num}"
-        with admin_feedstock_branch(
-            gh, org_name, repo_name, default_branch, forked_repo_branch
-        ) as (
-            git_repo,
-            forked_user,
-        ):
-            err_msg = None
-            changed_anything = False
-            check_bump_build = True
-            do_rerender = False
-            do_version_update = False
-            do_convert_v1 = False
-            extra_msg = ""
-            push_branch_to_origin = True
-            made_branch_via_api = False
+        err_msg = None
+        changed_anything = False
+        check_bump_build = True
+        do_rerender = False
+        do_version_update = False
+        do_convert_v1 = False
+        extra_msg = ""
+        forked_user_gh_repo = None
+        pr = None
+        try:
+            forked_user_gh_repo, forked_user = make_admin_feedstock_branch_via_api(
+                gh, org_name, repo_name, default_branch, forked_repo_branch
+            )
+
             # if ADD_NOARCH_MSG.search(text):
             #     pr_title = "chore: Add noarch: python"
             #     comment_msg = "made the recipe `noarch: python`"
@@ -663,7 +596,9 @@ def issue_comment(
                 )
 
                 do_rerender = True
-                changed_anything |= make_rerender_dummy_commit(git_repo)
+                changed_anything |= make_rerender_dummy_commit_via_api(
+                    forked_user_gh_repo, forked_repo_branch
+                )
             elif CONVERT_V1_MSG.search(text):
                 pr_title = "chore: convert recipe to v1"
                 comment_msg = "started converting the recipe to v1"
@@ -675,7 +610,9 @@ def issue_comment(
                 )
 
                 do_convert_v1 = True
-                changed_anything |= make_rerender_dummy_commit(git_repo)
+                changed_anything |= make_rerender_dummy_commit_via_api(
+                    forked_user_gh_repo, forked_repo_branch
+                )
             elif UPDATE_VERSION.search(text):
                 pr_title = "chore: update package version"
                 comment_msg = "started a version update"
@@ -688,16 +625,16 @@ def issue_comment(
                 )
 
                 do_version_update = True
-                changed_anything |= make_rerender_dummy_commit(git_repo)
+                changed_anything |= make_rerender_dummy_commit_via_api(
+                    forked_user_gh_repo, forked_repo_branch
+                )
             elif ADD_BOT_AUTOMERGE.search(text):
                 pr_title = "[ci skip] [cf admin skip] ***NO_CI*** adding bot automerge"
                 comment_msg = "added bot automerge"
                 to_close = ADD_BOT_AUTOMERGE.search(title)
                 check_bump_build = False
                 extra_msg = "\n\nMerge this PR to enable bot automerging.\n"
-                push_branch_to_origin = False
 
-                made_branch_via_api = True
                 forked_user_gh_repo = gh.get_repo(f"{forked_user}/{repo_name}")
                 try:
                     changed_anything |= add_bot_automerge(
@@ -724,9 +661,7 @@ def issue_comment(
                 to_close = REMOVE_BOT_AUTOMERGE.search(title)
                 check_bump_build = False
                 extra_msg = "\n\nMerge this PR to disable bot automerging.\n"
-                push_branch_to_origin = False
 
-                made_branch_via_api = True
                 forked_user_gh_repo = gh.get_repo(f"{forked_user}/{repo_name}")
                 try:
                     changed_anything |= remove_bot_automerge(
@@ -745,7 +680,6 @@ def issue_comment(
                     else:
                         err_msg = "encountered an exception"
                     to_close = False
-
             # elif ADD_USER.search(text) or REMOVE_USER.search(text):
             #     if m := (ADD_USER.search(title) or ADD_USER.search(comment)):
             #         verb, past_verb, gerund = "add", "added", "adding"
@@ -822,14 +756,12 @@ def issue_comment(
 
                 pr = open_admin_pr(
                     repo,
-                    git_repo,
                     forked_user,
                     forked_repo_branch,
                     base=default_branch,
                     title=pr_title,
                     body=pr_message,
                     draft=do_rerender or do_version_update,
-                    push_branch_to_origin=push_branch_to_origin,
                 )
 
                 message = textwrap.dedent("""
@@ -904,16 +836,6 @@ def issue_comment(
 
                         pr.create_issue_comment(message)
             else:  # else for if changed_anything
-                if made_branch_via_api:
-                    try:
-                        forked_user_gh_repo = gh.get_repo(f"{forked_user}/{repo_name}")
-                        ref = forked_user_gh_repo.get_git_ref(
-                            f"heads/{forked_repo_branch}"
-                        )
-                        ref.delete()
-                    except github.UnknownObjectException:
-                        pass
-
                 if err_msg:
                     message = textwrap.dedent("""
                             Hi! This is the friendly automated conda-forge-webservice.
@@ -929,6 +851,19 @@ def issue_comment(
                 app_issue.create_comment(message)
                 if to_close:
                     app_issue.edit(state="closed")
+        finally:
+            if pr is None and forked_user_gh_repo is not None:
+                try:
+                    forked_user_gh_repo.get_git_ref(
+                        f"heads/{forked_repo_branch}"
+                    ).delete()
+                except github.GithubException:
+                    LOGGER.warning(
+                        "could not delete branch '%s' of '%s'",
+                        forked_repo_branch,
+                        forked_user_gh_repo.full_name,
+                        exc_info=True,
+                    )
 
 
 def _sync_default_branch(
@@ -968,28 +903,22 @@ def _sync_default_branch(
                 raise e
 
 
-@contextmanager
-def admin_feedstock_branch(
+def make_admin_feedstock_branch_via_api(
     gh, org_name, repo_name, default_branch, branch_name, start_point=None
 ):
-    """Check out the bot's fork of a feedstock on a new branch cut from upstream.
-
-    Makes the fork and syncs its default branch if needed. Yields the clone and
-    the account owning it. `gh` has to be a real account rather than the app,
-    since only an account can hold a fork. `default_branch` has to be the
-    feedstock's real default branch, since the fork's is renamed to match it;
-    the new branch is cut from `start_point`, a commit, if given, and from
-    upstream's `default_branch` otherwise.
-    """
+    """Makes a fork, branch, renaming the default branch if needed, and using
+    a different SHA as the starting point if so desired."""
     forked_user_gh = gh.get_user()
     forked_user = forked_user_gh.login
 
     # make the fork if it does not exist
+    made_fork = False
     try:
         forked_user_repo = gh.get_repo(f"{forked_user}/{repo_name}")
     except github.GithubException as e:
         _test_and_raise_besides_file_not_exists(e)
 
+        made_fork = True
         forked_user_gh.create_fork(gh.get_repo(f"{org_name}/{repo_name}"))
         # we have to wait since the call above is async
         for i in range(NUM_GH_API_TRIES):
@@ -1003,49 +932,42 @@ def admin_feedstock_branch(
                 else:
                     raise e
 
-    tmp_dir = None
-    try:
-        tmp_dir = tempfile.mkdtemp("_recipe")
+    if forked_user_repo.default_branch != default_branch:
+        _sync_default_branch(
+            repo_name,
+            forked_user,
+            forked_user_repo.default_branch,
+            default_branch,
+            gh,
+        )
+        # remake with correct repo info
+        forked_user_repo = gh.get_repo(f"{forked_user}/{repo_name}")
 
-        if forked_user_repo.default_branch != default_branch:
-            _sync_default_branch(
-                repo_name,
-                forked_user,
-                forked_user_repo.default_branch,
-                default_branch,
-                gh,
+    if start_point is None:
+        base_branch = forked_user_repo.parent.get_branch(default_branch)
+        sha = base_branch.commit.sha
+    else:
+        sha = start_point
+
+    # retry loop suggested by AI
+    num_tries = NUM_GH_API_TRIES if made_fork else 1
+    for i in range(num_tries):
+        try:
+            forked_user_repo.create_git_ref(
+                ref=f"refs/heads/{branch_name}",
+                sha=sha,
             )
+            break
+        except github.GithubException:
+            if i == num_tries - 1:
+                raise
+            time.sleep(0.050 * 2**i)
 
-        gh_token = get_app_token_for_webservices_only()
-        feedstock_dir = os.path.join(tmp_dir, repo_name)
-        repo_url = "https://x-access-token:{}@github.com/{}/{}.git".format(
-            os.environ["GH_TOKEN"], forked_user, repo_name
-        )
-        upstream_repo_url = (
-            f"https://x-access-token:{gh_token}@github.com/{org_name}/{repo_name}.git"
-        )
-
-        git_repo = _attempt_git_clone(repo_url, feedstock_dir, pr_branch=None)
-
-        upstream = git_repo.create_remote("upstream", upstream_repo_url)
-        upstream.fetch()
-        new_branch = git_repo.create_head(
-            branch_name,
-            start_point
-            if start_point is not None
-            else getattr(upstream.refs, default_branch),
-        )
-        new_branch.checkout()
-
-        yield git_repo, forked_user
-    finally:
-        if tmp_dir is not None:
-            shutil.rmtree(tmp_dir)
+    return forked_user_repo, forked_user
 
 
 def open_admin_pr(
     repo,
-    git_repo,
     forked_user,
     branch_name,
     *,
@@ -1053,11 +975,8 @@ def open_admin_pr(
     title,
     body,
     draft,
-    push_branch_to_origin,
 ):
     """Push a branch made by admin_feedstock_branch and open its pull request."""
-    if push_branch_to_origin:
-        git_repo.git.push("origin", branch_name)
     return repo.create_pull(
         title=title,
         body=body,
@@ -1227,28 +1146,6 @@ def remove_user(repo, user):
     return _update_user(repo, user, action="remove")
 
 
-def _make_branch_via_api(gh_repo, branch, default_branch, gh):
-    # AI helped me with this one
-    forked_user_gh = gh.get_user()
-    forked_user = forked_user_gh.login
-
-    if gh_repo.default_branch != default_branch:
-        _sync_default_branch(
-            gh_repo.name,
-            forked_user,
-            gh_repo.default_branch,
-            default_branch,
-            gh,
-        )
-
-    base_branch = gh_repo.parent.get_branch(default_branch)
-
-    gh_repo.create_git_ref(
-        ref=f"refs/heads/{branch}",
-        sha=base_branch.commit.sha,
-    )
-
-
 def _get_cf_yml_contents_and_sha(gh_repo, ref):
     try:
         resp = gh_repo.get_contents("conda-forge.yml", ref=ref)
@@ -1267,7 +1164,6 @@ def _get_cf_yml_contents_and_sha(gh_repo, ref):
 def _process_bot_automerge(*, gh_repo, pr_gh_repo, action, branch, gh):
     yaml = _get_yaml_parser()
 
-    _make_branch_via_api(pr_gh_repo, branch, gh_repo.default_branch, gh)
     cf_yml, sha = _get_cf_yml_contents_and_sha(pr_gh_repo, branch)
     if cf_yml is None:
         cfg = {}
@@ -1355,20 +1251,27 @@ def remove_bot_automerge(*, gh_repo, pr_gh_repo, branch, gh):
     )
 
 
-def make_rerender_dummy_commit(repo, skip_ci=False):
-    # add an empty commit
-    author = Actor(
-        "conda-forge-webservices[bot]",
-        "121827174+conda-forge-webservices[bot]@users.noreply.github.com",
-    )
+def make_rerender_dummy_commit_via_api(gh_repo, branch_name, skip_ci=False):
     message = "empty commit from conda-forge-webservices"
     if skip_ci:
         # the version update pushed after it runs CI
         message = f"[ci skip] {message}"
-    repo.index.commit(
-        with_action_url(message),
-        author=author,
+    message = with_action_url(message)
+
+    # code from AI
+    branch = gh_repo.get_branch(branch_name)
+    parent = branch.commit
+    tree = parent.commit.tree
+
+    new_commit = gh_repo.create_git_commit(
+        message,
+        tree,
+        [parent.commit],
     )
+
+    # Update the branch to point to the new commit.
+    ref = gh_repo.get_git_ref(f"heads/{branch_name}")
+    ref.edit(new_commit.sha)
     return True
 
 

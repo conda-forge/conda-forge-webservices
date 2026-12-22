@@ -16,6 +16,7 @@ from conda_forge_webservices.commands import (
     add_user,
     remove_user,
     _determine_recipe_path,
+    make_admin_feedstock_branch_via_api,
 )
 
 
@@ -180,7 +181,6 @@ def set_dummy_gh_token():
         ),
     ],
 )
-@mock.patch("conda_forge_webservices.commands.get_app_token_for_webservices_only")
 @mock.patch("conda_forge_webservices.commands.add_bot_rerun_label")
 @mock.patch("conda_forge_webservices.commands.rerender")
 @mock.patch("conda_forge_webservices.commands.convert_v1")
@@ -188,9 +188,7 @@ def set_dummy_gh_token():
 @mock.patch("conda_forge_webservices.commands.relint")
 @mock.patch("conda_forge_webservices.commands.update_team")
 @mock.patch("conda_forge_webservices.commands.get_gh_client")
-@mock.patch("conda_forge_webservices.commands.Repo")
 def test_pr_command_triggers(
-    repo,
     gh,
     update_team,
     relint,
@@ -198,7 +196,6 @@ def test_pr_command_triggers(
     convert_v1,
     rerender,
     add_bot_rerun_label,
-    get_app_token_for_webservices_only,
     command,
     on_sr,
     should,
@@ -405,11 +402,10 @@ def test_pr_command_triggers(
         ),
     ],
 )
-@mock.patch("conda_forge_webservices.commands.get_app_token_for_webservices_only")
 @mock.patch("conda_forge_webservices.commands.update_version")
 @mock.patch("conda_forge_webservices.commands.add_user")
 @mock.patch("conda_forge_webservices.commands.remove_user")
-@mock.patch("conda_forge_webservices.commands.make_rerender_dummy_commit")
+@mock.patch("conda_forge_webservices.commands.make_rerender_dummy_commit_via_api")
 @mock.patch("conda_forge_webservices.commands.add_bot_automerge")
 @mock.patch("conda_forge_webservices.commands.rerender")
 @mock.patch("conda_forge_webservices.commands.convert_v1")
@@ -418,9 +414,9 @@ def test_pr_command_triggers(
 @mock.patch("conda_forge_webservices.commands.update_team")
 @mock.patch("conda_forge_webservices.commands.github.Github")
 @mock.patch("conda_forge_webservices.commands.get_gh_client")
-@mock.patch("conda_forge_webservices.commands.Repo")
+@mock.patch("conda_forge_webservices.commands.make_admin_feedstock_branch_via_api")
 def test_issue_command_triggers(
-    git_repo,
+    admin_feedstock_branch,
     gh_app,
     gh,
     update_team,
@@ -433,7 +429,6 @@ def test_issue_command_triggers(
     remove_user,
     add_user,
     update_version,
-    get_app_token_for_webservices_only,
     command,
     should,
     should_not,
@@ -460,6 +455,10 @@ def test_issue_command_triggers(
     else:
         raise ValueError(f"Unknown command: {command}")
 
+    pr_gh_repo = mock.MagicMock()
+    pr_user = mock.MagicMock()
+    admin_feedstock_branch.return_value = (pr_gh_repo, pr_user)
+
     issue = gh_app.return_value.get_repo.return_value.get_issue.return_value
     repo = gh.return_value.get_repo.return_value
     gh.return_value.get_repo.return_value.default_branch = "main"
@@ -478,7 +477,7 @@ def test_issue_command_triggers(
         else:
             rerender_dummy_commit.assert_not_called()
         if command in (add_user, remove_user):
-            command.assert_called_with(git_repo.clone_from.return_value, "blah")
+            command.assert_called_with(pr_gh_repo, "blah")
 
         rerender_dummy_commit.reset_mock()
         rerender_dummy_commit.return_value = True
@@ -503,7 +502,7 @@ def test_issue_command_triggers(
         else:
             rerender_dummy_commit.assert_not_called()
         if command in (add_user, remove_user):
-            command.assert_called_with(git_repo.clone_from.return_value, "blah")
+            command.assert_called_with(pr_gh_repo, "blah")
 
         rerender_dummy_commit.reset_mock()
         rerender_dummy_commit.return_value = True
@@ -523,21 +522,17 @@ def test_issue_command_triggers(
         issue.edit.assert_not_called()
 
 
-@mock.patch("conda_forge_webservices.commands.get_app_token_for_webservices_only")
 @mock.patch("conda_forge_webservices.commands.rerender")
 @mock.patch("conda_forge_webservices.commands.make_noarch")
 @mock.patch("conda_forge_webservices.commands.relint")
 @mock.patch("conda_forge_webservices.commands.update_team")
 @mock.patch("conda_forge_webservices.commands.get_gh_client")
-@mock.patch("conda_forge_webservices.commands.Repo")
 def test_rerender_failure(
-    repo,
     gh,
     update_team,
     relint,
     make_noarch,
     rerender,
-    get_app_token_for_webservices_only,
 ):
     rerender.side_effect = RequestException
 
@@ -557,17 +552,14 @@ def test_rerender_failure(
 
 
 @mock.patch("conda_forge_webservices.commands._sync_default_branch")
-@mock.patch("conda_forge_webservices.commands.get_app_token_for_webservices_only")
-@mock.patch("conda_forge_webservices.commands.make_rerender_dummy_commit")
+@mock.patch("conda_forge_webservices.commands.make_rerender_dummy_commit_via_api")
 @mock.patch("conda_forge_webservices.commands.update_version")
 @mock.patch("conda_forge_webservices.commands.make_noarch")
 @mock.patch("conda_forge_webservices.commands.relint")
 @mock.patch("conda_forge_webservices.commands.update_team")
 @mock.patch("conda_forge_webservices.commands.get_gh_client")
 @mock.patch("github.Github")
-@mock.patch("conda_forge_webservices.commands.Repo")
 def test_update_version_failure(
-    repo,
     gh,
     gh_app,
     update_team,
@@ -575,7 +567,6 @@ def test_update_version_failure(
     make_noarch,
     update_version,
     rrdc,
-    gatfwo,
     sdb,
     set_dummy_gh_token,
 ):
@@ -600,17 +591,14 @@ def test_update_version_failure(
 
 
 @mock.patch("conda_forge_webservices.commands._sync_default_branch")
-@mock.patch("conda_forge_webservices.commands.get_app_token_for_webservices_only")
-@mock.patch("conda_forge_webservices.commands.make_rerender_dummy_commit")
+@mock.patch("conda_forge_webservices.commands.make_rerender_dummy_commit_via_api")
 @mock.patch("conda_forge_webservices.commands.convert_v1")
 @mock.patch("conda_forge_webservices.commands.make_noarch")
 @mock.patch("conda_forge_webservices.commands.relint")
 @mock.patch("conda_forge_webservices.commands.update_team")
 @mock.patch("conda_forge_webservices.commands.get_gh_client")
 @mock.patch("github.Github")
-@mock.patch("conda_forge_webservices.commands.Repo")
 def test_convert_to_v1_failure(
-    repo,
     gh,
     gh_app,
     update_team,
@@ -618,7 +606,6 @@ def test_convert_to_v1_failure(
     make_noarch,
     convert_v1,
     rrdc,
-    gatfwo,
     sdb,
     set_dummy_gh_token,
 ):
@@ -729,7 +716,6 @@ def test_add_and_remove_user(pillow_feedstock):
     assert "- doesnotexist" not in _read_recipe_stripped_lines(pillow_feedstock)
 
 
-@mock.patch("conda_forge_webservices.commands.get_app_token_for_webservices_only")
 @mock.patch("conda_forge_webservices.commands.add_bot_rerun_label")
 @mock.patch("conda_forge_webservices.commands.rerender")
 @mock.patch("conda_forge_webservices.commands.convert_v1")
@@ -737,7 +723,6 @@ def test_add_and_remove_user(pillow_feedstock):
 @mock.patch("conda_forge_webservices.commands.relint")
 @mock.patch("conda_forge_webservices.commands.update_team")
 @mock.patch("conda_forge_webservices.commands.get_gh_client")
-@mock.patch("conda_forge_webservices.commands.Repo")
 @pytest.mark.parametrize(
     "comment_id,review_id,path",
     [
@@ -751,7 +736,6 @@ def test_add_and_remove_user(pillow_feedstock):
     ],
 )
 def test_pr_reply_to_invalid_command(
-    repo,
     gh,
     update_team,
     relint,
@@ -759,7 +743,6 @@ def test_pr_reply_to_invalid_command(
     convert_v1,
     rerender,
     add_bot_rerun_label,
-    get_app_token_for_webservices_only,
     comment_id: int | None,
     review_id: int | None,
     path: str,
@@ -829,19 +812,15 @@ def test_update_version_lets_the_updater_find_the_version(gh):
     assert inputs["requested_version"] == "null"
 
 
-@mock.patch("conda_forge_webservices.commands.get_app_token_for_webservices_only")
 @mock.patch("conda_forge_webservices.commands.update_version")
-@mock.patch("conda_forge_webservices.commands.make_rerender_dummy_commit")
+@mock.patch("conda_forge_webservices.commands.make_rerender_dummy_commit_via_api")
 @mock.patch("conda_forge_webservices.commands.github.Github")
 @mock.patch("conda_forge_webservices.commands.get_gh_client")
-@mock.patch("conda_forge_webservices.commands.Repo")
 def test_a_command_asks_for_the_newest_version(
-    git_repo,
     gh_app,
     gh,
     rerender_dummy_commit,
     update_version,
-    get_app_token_for_webservices_only,
     set_dummy_gh_token,
 ):
     update_version.return_value = False
@@ -851,3 +830,74 @@ def test_a_command_asks_for_the_newest_version(
     issue_comment(title="hi", comment="@conda-forge-admin, please update version")
 
     assert update_version.call_args.args[2] is None
+
+
+# tests made by AI
+@mock.patch("conda_forge_webservices.commands.github.Github")
+@mock.patch("conda_forge_webservices.commands.get_gh_client")
+def test_the_branch_is_deleted_if_no_pull_request_is_opened(
+    gh_app, gh, set_dummy_gh_token
+):
+    repo = gh.return_value.get_repo.return_value
+    repo.default_branch = "main"
+    repo.create_pull.side_effect = github.GithubException(422, {"message": "no"}, {})
+    # a failed clean up does not hide the error
+    delete = repo.get_git_ref.return_value.delete
+    delete.side_effect = github.GithubException(500, {"message": "delete"}, {})
+
+    with pytest.raises(github.GithubException) as e:
+        issue_comment(title="hi", comment="@conda-forge-admin, please rerender")
+
+    assert e.value.status == 422
+    delete.assert_called_once()
+
+
+def _fork(gh):
+    fork = mock.MagicMock()
+    fork.default_branch = "main"
+    fork.parent.get_branch.return_value.commit.sha = "upstream-sha"
+    gh.get_user.return_value.login = "conda-forge-admin"
+    return fork
+
+
+@pytest.mark.parametrize(
+    "start_point,sha", [(None, "upstream-sha"), ("other-sha", "other-sha")]
+)
+def test_make_admin_feedstock_branch(start_point, sha):
+    gh = mock.MagicMock()
+    fork = _fork(gh)
+    gh.get_repo.return_value = fork
+
+    assert make_admin_feedstock_branch_via_api(
+        gh, "conda-forge", "foo-feedstock", "main", "br", start_point=start_point
+    ) == (fork, "conda-forge-admin")
+    fork.create_git_ref.assert_called_once_with(ref="refs/heads/br", sha=sha)
+
+
+@mock.patch("conda_forge_webservices.commands.time.sleep")
+def test_make_admin_feedstock_branch_waits_for_a_new_fork(sleep):
+    gh = mock.MagicMock()
+    fork = _fork(gh)
+    not_found = github.UnknownObjectException(404, {"message": "Not Found"}, {})
+    gh.get_repo.side_effect = [not_found, mock.MagicMock(), fork]
+    not_ready = github.GithubException(409, {"message": "Repository is empty"}, {})
+    fork.create_git_ref.side_effect = [not_ready, not_ready, None]
+
+    make_admin_feedstock_branch_via_api(
+        gh, "conda-forge", "foo-feedstock", "main", "br"
+    )
+    assert fork.create_git_ref.call_count == 3
+
+
+@mock.patch("conda_forge_webservices.commands.time.sleep")
+def test_make_admin_feedstock_branch_does_not_retry_an_old_fork(sleep):
+    gh = mock.MagicMock()
+    fork = _fork(gh)
+    gh.get_repo.return_value = fork
+    fork.create_git_ref.side_effect = github.GithubException(422, {}, {})
+
+    with pytest.raises(github.GithubException):
+        make_admin_feedstock_branch_via_api(
+            gh, "conda-forge", "foo-feedstock", "main", "br"
+        )
+    fork.create_git_ref.assert_called_once()
