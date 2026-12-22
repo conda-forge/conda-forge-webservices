@@ -1182,9 +1182,9 @@ def _update_user(gh_repo, branch, user, action: Literal["add", "remove"] = "add"
                 return None
             head = line[:dashind]
             if action == "add":
-                new_lines.append(head + "- " + user)
+                new_lines.append(head + "- " + f'"{user}"')
                 updated_user = True
-            elif user.lower() in [word.lower() for word in line.split()]:
+            elif user.lower() in [word.strip("\"'").lower() for word in line.split()]:
                 updated_user = True
                 continue  # skip line == remove user
             new_lines.append(line)

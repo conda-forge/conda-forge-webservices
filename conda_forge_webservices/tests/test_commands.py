@@ -978,3 +978,39 @@ def test_add_user_refuses_invalid_login(login):
     gh_repo.get_contents.assert_not_called()
     gh_repo.update_file.assert_not_called()
     gh_repo.create_file.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "login",
+    [
+        "000",
+        "null",
+    ],
+)
+def test_add_user_quotes_login(login):
+    gh_repo = mock.MagicMock()
+    gh_repo.get_contents.return_value.type = "file"
+    gh_repo.get_contents.return_value.decoded_content = b"""\
+extra:
+  recipe-maintainers:
+    - first
+"""
+    assert add_user(gh_repo, "branch", login)
+    gh_repo.get_contents.assert_called()
+    assert f'"{login}"' in gh_repo.update_file.call_args_list[0][0][2]
+
+
+def test_remove_user_quotes_login():
+    gh_repo = mock.MagicMock()
+    gh_repo.get_contents.return_value.type = "file"
+    gh_repo.get_contents.return_value.decoded_content = b"""\
+extra:
+  recipe-maintainers:
+    - "first"
+    - "blah"
+    - who
+"""
+    login = "blah"
+    assert remove_user(gh_repo, "branch", login)
+    gh_repo.get_contents.assert_called()
+    assert f'"{login}"' not in gh_repo.update_file.call_args_list[0][0][2]
