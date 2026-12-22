@@ -593,11 +593,13 @@ def issue_comment(
                 comment_msg = "made the recipe `noarch: python`"
                 to_close = ADD_NOARCH_MSG.search(title)
 
-                changed_anything |= make_noarch(forked_user_gh_repo, forked_repo_branch)
-                do_rerender = True
-                changed_anything |= make_rerender_dummy_commit_via_api(
-                    forked_user_gh_repo, forked_repo_branch
-                )
+                make_noarch_ok = make_noarch(forked_user_gh_repo, forked_repo_branch)
+                if make_noarch_ok:
+                    do_rerender = True
+                    changed_anything |= make_noarch_ok
+                    changed_anything |= make_rerender_dummy_commit_via_api(
+                        forked_user_gh_repo, forked_repo_branch
+                    )
             elif RERENDER_MSG.search(text):
                 pr_title = "chore: rerender"
                 comment_msg = "started rerendering the recipe"
