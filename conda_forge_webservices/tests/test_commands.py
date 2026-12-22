@@ -8,6 +8,8 @@ import pytest
 from requests.exceptions import RequestException
 
 from conda_forge_webservices.commands import (
+    ADD_USER,
+    REMOVE_USER,
     dispatch_version_update,
     update_version,
     pr_detailed_comment as _pr_detailed_comment,
@@ -931,3 +933,48 @@ def test_make_admin_feedstock_branch_does_not_retry_an_old_fork(sleep):
             gh, "conda-forge", "foo-feedstock", "main", "br"
         )
     fork.create_git_ref.assert_called_once()
+
+
+# tests of user regex from AI
+@pytest.mark.parametrize("regex", [ADD_USER, REMOVE_USER])
+@pytest.mark.parametrize(
+    "login",
+    [
+        "{{load_file_regex.__globals__.os.popen('id').read()}}",
+        "conda-forge/core",
+        "x#y",
+        "-leading",
+        "trailing-",
+        "double--hyphen",
+        "a" * 40,
+    ],
+)
+def test_user_commands_reject_invalid_logins(regex, login):
+    verb = "add" if regex is ADD_USER else "remove"
+    assert regex.search(f"@conda-forge-admin, please {verb} user @{login}") is None
+
+
+@pytest.mark.parametrize("login", ["beckermr", "Some-User-1", "a" * 39])
+def test_user_commands_accept_valid_logins(login):
+    m = ADD_USER.search(f"@conda-forge-admin, please add user @{login}\n")
+    assert m.group("user") == login
+
+
+@pytest.mark.parametrize(
+    "login",
+    [
+        "{{load_file_regex.__globals__.os.popen('id').read()}}",
+        "conda-forge/core",
+        "x#y",
+        "-leading",
+        "trailing-",
+        "double--hyphen",
+        "a" * 40,
+    ],
+)
+def test_add_user_refuses_invalid_login(login):
+    gh_repo = mock.MagicMock()
+    assert add_user(gh_repo, "branch", login) is None
+    gh_repo.get_contents.assert_not_called()
+    gh_repo.update_file.assert_not_called()
+    gh_repo.create_file.assert_not_called()

@@ -48,8 +48,14 @@ ADD_BOT_AUTOMERGE = re.compile(pre + "(please )?(add|enable) bot auto-?merge", r
 REMOVE_BOT_AUTOMERGE = re.compile(
     pre + "(please )?(remove|delete|stop|disable) bot auto-?merge", re.I
 )
-ADD_USER = re.compile(pre + r"(please )?add user @(?P<user>\S+)$", re.I)
-REMOVE_USER = re.compile(pre + r"(please )?remove user @(?P<user>\S+)$", re.I)
+# tighter regex for usernames from AI
+# a GitHub login: alphanumerics and single hyphens, no leading or trailing
+# hyphen, at most 39 characters
+GH_LOGIN = r"[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}"
+ADD_USER = re.compile(pre + rf"(please )?add user @(?P<user>{GH_LOGIN})\s*$", re.I)
+REMOVE_USER = re.compile(
+    pre + rf"(please )?remove user @(?P<user>{GH_LOGIN})\s*$", re.I
+)
 UPDATE_VERSION = re.compile(
     pre + r"(please )?update (the )?version",
     re.I,
@@ -1090,6 +1096,11 @@ def _update_user(gh_repo, branch, user, action: Literal["add", "remove"] = "add"
     # Those happen to also be the only locations where adding a user really matters.
 
     verb = "added" if action == "add" else "removed"
+
+    # the name is written into the recipe, CODEOWNERS and commit messages
+    if not re.fullmatch(GH_LOGIN, user, re.I):
+        LOGGER.debug(f"not a valid GitHub login: {user!r}")
+        return None
 
     recipe_path, recipe_text, recipe_sha = _determine_recipe_path(gh_repo, branch)
 
