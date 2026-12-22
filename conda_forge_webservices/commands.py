@@ -749,6 +749,7 @@ def issue_comment(
                             "not be found or parsed properly when processing "
                             f"user @{user} in the feedstock"
                         )
+                        comment_msg = f"{verb} user @{user}"
                         to_close = False
                     else:
                         if not handled_user:
@@ -756,7 +757,10 @@ def issue_comment(
                                 err_msg = f"the recipe already has maintainer @{user}"
                             else:
                                 err_msg = f"the recipe doesn't have maintainer @{user}"
-                            to_close = True
+                            comment_msg = f"{verb} user @{user}"
+                            to_close = ADD_USER.search(title) or REMOVE_USER.search(
+                                title
+                            )
                         else:
                             do_rerender = False
                             check_bump_build = False
