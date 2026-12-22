@@ -1032,7 +1032,7 @@ def test_remove_user_quotes_login():
     gh_repo.get_contents.return_value.decoded_content = b"""\
 extra:
   recipe-maintainers:
-    - "first"
+    - "first"  # blah
     - "blah"
     - who
 """
@@ -1040,3 +1040,4 @@ extra:
     assert remove_user(gh_repo, "branch", login)
     gh_repo.get_contents.assert_called()
     assert f'"{login}"' not in gh_repo.update_file.call_args_list[0][0][2]
+    assert '"first"' in gh_repo.update_file.call_args_list[0][0][2]
