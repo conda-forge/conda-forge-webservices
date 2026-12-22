@@ -303,7 +303,10 @@ def pr_detailed_comment(
                 return
 
     # for PRs not on forks, we do not run commands
-    if pull.head.repo.full_name.split("/")[0] == "conda-forge":
+    if (
+        pull.head.repo.full_name.split("/")[0] == "conda-forge"
+        and repo_name != "cf-autotick-bot-test-package-feedstock"
+    ):
         message = textwrap.dedent("""
                 Hi! This is the friendly automated conda-forge-webservice.
 
