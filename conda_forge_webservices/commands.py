@@ -377,8 +377,9 @@ def pr_detailed_comment(
             forked_user_gh_repo = gh.get_repo(f"{pr_owner}/{pr_repo}")
             try:
                 changed_anything |= make_noarch(forked_user_gh_repo, pr_branch)
-            except Exception:
-                changed_anything = False
+            except Exception as e:
+                LOGGER.error("Error in making recipe `noarch:python`", exc_info=e)
+                changed_anything = None
 
     message = None
 
@@ -388,11 +389,18 @@ def pr_detailed_comment(
                 Hi! This is the friendly automated conda-forge-webservice.
                 """)
 
-        message += textwrap.dedent("""
+        if changed_anything is None:
+            message += textwrap.dedent("""
 
-            I tried to convert the recipe to `noarch:python` for you but ran into trouble.
-            Please ping conda-forge/core for further assistance.
-            """)  # ruff: ignore[line-too-long]
+                I tried to convert the recipe to `noarch:python` for you but ran into trouble.
+                Please ping conda-forge/core for further assistance.
+                """)  # ruff: ignore[line-too-long]
+        else:
+            message += textwrap.dedent("""
+
+                I tried to convert the recipe to `noarch:python` for you, but it is already
+                `noarch:python`.
+                """)  # ruff: ignore[line-too-long]
 
     rerender_error = False
     if not is_staged_recipes and do_rerender:
@@ -1531,7 +1539,7 @@ def dispatch_version_update(full_name, pr_num, input_ver, dispatch_ref=None):
 def make_noarch(gh_repo, branch):
     recipe_path, recipe_text, recipe_sha = _determine_recipe_path(gh_repo, branch)
     if recipe_text is None:
-        raise RuntimeError("recipe is empty so cannot make noarch!")
+        raise RuntimeError("No recipe was found so cannot make noarch!")
 
     if re.search(r"^\s+noarch:", recipe_text, re.M):
         return False
@@ -1551,7 +1559,8 @@ def make_noarch(gh_repo, branch):
 
     if new_recipe_text == recipe_text:
         raise RuntimeError(
-            "Recipe could not be change for make noarch due to missing `build` section!"
+            "Recipe could not be changed for make "
+            "noarch due to missing `build` section!"
         )
 
     _write_file(
