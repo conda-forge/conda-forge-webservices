@@ -1,5 +1,9 @@
-import time
+import base64
 import logging
+import os
+import tempfile
+import time
+import subprocess
 
 import github
 from conda_forge_webservices.tokens import (
@@ -18,6 +22,41 @@ def handle_feedstock_event(org_name, repo_name, lock):
     return False
 
 
+def _update_gitmodules(gitmodules, feedstock_name, url, branch):
+    """Add or update the entry for a feedstock in the contents of `.gitmodules`.
+
+    We let git edit the file so that names are quoted properly and all of the other
+    entries are left as they are. The contents are returned unchanged if the entry
+    is already correct.
+    """
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        pth = os.path.join(tmp_dir, "gitmodules")
+        with open(pth, "wb") as fp:
+            fp.write(gitmodules)
+
+        for key, value in [
+            ("url", url),
+            ("path", f"feedstocks/{feedstock_name}"),
+            ("branch", f"refs/heads/{branch}"),
+        ]:
+            subprocess.run(
+                [
+                    "git",
+                    "config",
+                    "--file",
+                    pth,
+                    f"submodule.{feedstock_name}.{key}",
+                    value,
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+
+        with open(pth, "rb") as fp:
+            return fp.read()
+
+
 def update_feedstock(org_name, repo_name):
     t0 = time.time()
 
@@ -33,18 +72,53 @@ def update_feedstock(org_name, repo_name):
     base_tree = repo.get_git_tree(parent.tree.sha)
 
     # read the latest commit on main of feedstock
-    fs_repo = gh.get_repo(f"{org_name}/{repo_name}")
+    # sometimes the webhook outpaces other bits of the API so we try a bit
+    for i in range(5):
+        try:
+            gh = get_gh_client()
+            fs_repo = gh.get_repo(f"{org_name}/{repo_name}")
+            break
+        except Exception as e:
+            if i < 4:
+                time.sleep(0.050 * 2**i)
+                continue
+            else:
+                raise e
     fs_sha = fs_repo.get_commits()[0].sha
 
     # A submodule is represented by a gitlink tree entry.
-    entry = github.InputGitTreeElement(
-        path=f"feedstocks/{feedstock_name}",
-        mode="160000",
-        type="commit",
-        sha=fs_sha,
-    )
+    entries = [
+        github.InputGitTreeElement(
+            path=f"feedstocks/{feedstock_name}",
+            mode="160000",
+            type="commit",
+            sha=fs_sha,
+        )
+    ]
 
-    new_tree = repo.create_git_tree([entry], base_tree)
+    # A gitlink without an entry in .gitmodules breaks `git submodule` for the whole
+    # repo, so new feedstocks and changes of the default branch have to go in the
+    # same commit. The file is too big for the contents API, so we read the blob.
+    gitmodules_sha = next(e.sha for e in base_tree.tree if e.path == ".gitmodules")
+    gitmodules = base64.b64decode(repo.get_git_blob(gitmodules_sha).content)
+    new_gitmodules = _update_gitmodules(
+        gitmodules,
+        feedstock_name,
+        f"https://github.com/{org_name}/{repo_name}.git",
+        fs_repo.default_branch,
+    )
+    if new_gitmodules != gitmodules:
+        blob = repo.create_git_blob(new_gitmodules.decode("utf-8"), "utf-8")
+        entries.append(
+            github.InputGitTreeElement(
+                path=".gitmodules",
+                mode="100644",
+                type="blob",
+                sha=blob.sha,
+            )
+        )
+
+    new_tree = repo.create_git_tree(entries, base_tree)
     if new_tree.sha != base_tree.sha:
         commit = repo.create_git_commit(
             message=with_action_url(f"Updated the {feedstock_name} feedstock."),
