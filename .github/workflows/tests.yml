@@ -226,6 +226,7 @@ jobs:
       - tests
     concurrency:
       group: ${{ github.event.pull_request.head.repo.fork != 'true' && 'live-tests-upload' || format('{0}-{1}', github.workflow, github.ref) }}
+      queue: max
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: ${{ needs.check.outputs.skip-check != 'true' && !github.event.pull_request.head.repo.fork }}
@@ -293,6 +294,7 @@ jobs:
       - live-tests-admin-pr
     concurrency:
       group: ${{ github.event.pull_request.head.repo.fork != 'true' && 'live-tests-rerender' || format('{0}-{1}', github.workflow, github.ref) }}
+      queue: max
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: ${{ needs.check.outputs.skip-check != 'true' && !github.event.pull_request.head.repo.fork }}
@@ -359,6 +361,7 @@ jobs:
       - tests
     concurrency:
       group: ${{ github.event.pull_request.head.repo.fork != 'true' && 'live-tests-admin-pr' || format('{0}-{1}', github.workflow, github.ref) }}
+      queue: max
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: ${{ needs.check.outputs.skip-check != 'true' && !github.event.pull_request.head.repo.fork }}
@@ -416,6 +419,7 @@ jobs:
       contents: read
     concurrency:
       group: ${{ github.event.pull_request.head.repo.fork != 'true' && 'live-tests-trusted-publishing' || format('{0}-{1}', github.workflow, github.ref) }}
+      queue: max
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: ${{ needs.check.outputs.skip-check != 'true' && !github.event.pull_request.head.repo.fork }}
@@ -468,6 +472,7 @@ jobs:
       - docker-build
     concurrency:
       group: ${{ github.event.pull_request.head.repo.fork != 'true' && 'live-tests-linter' || format('{0}-{1}', github.workflow, github.ref) }}
+      queue: max
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: ${{ needs.check.outputs.skip-check != 'true' && !github.event.pull_request.head.repo.fork }}
@@ -536,6 +541,7 @@ jobs:
       - live-tests-admin-pr
     concurrency:
       group: ${{ github.event.pull_request.head.repo.fork != 'true' && 'live-tests-version-update' || format('{0}-{1}', github.workflow, github.ref) }}
+      queue: max
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: ${{ needs.check.outputs.skip-check != 'true' && !github.event.pull_request.head.repo.fork }}
@@ -602,6 +608,7 @@ jobs:
       - tests
     concurrency:
       group: ${{ github.event.pull_request.head.repo.fork != 'true' && 'live-tests-automerge' || format('{0}-{1}', github.workflow, github.ref) }}
+      queue: max
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: ${{ needs.check.outputs.skip-check != 'true' && !github.event.pull_request.head.repo.fork }}
@@ -663,6 +670,7 @@ jobs:
       - live-tests-admin-pr
     concurrency:
       group: ${{ github.event.pull_request.head.repo.fork != 'true' && 'live-tests-convert-recipe-to-v1' || format('{0}-{1}', github.workflow, github.ref) }}
+      queue: max
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: ${{ needs.check.outputs.skip-check != 'true' && !github.event.pull_request.head.repo.fork }}
@@ -729,6 +737,7 @@ jobs:
       - tests
     concurrency:
       group: ${{ github.event.pull_request.head.repo.fork != 'true' && 'live-tests-add-automerge' || format('{0}-{1}', github.workflow, github.ref) }}
+      queue: max
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: ${{ needs.check.outputs.skip-check != 'true' && !github.event.pull_request.head.repo.fork }}
