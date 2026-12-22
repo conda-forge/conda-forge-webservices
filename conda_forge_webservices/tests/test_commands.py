@@ -472,7 +472,7 @@ def test_issue_command_triggers(
         else:
             rerender_dummy_commit.assert_not_called()
         if command in (add_user, remove_user):
-            assert command.call_args[0][-1] == "blah"
+            command.assert_called_with(pr_gh_repo, mock.ANY, "blah")
 
         rerender_dummy_commit.reset_mock()
         rerender_dummy_commit.return_value = True
@@ -497,7 +497,7 @@ def test_issue_command_triggers(
         else:
             rerender_dummy_commit.assert_not_called()
         if command in (add_user, remove_user):
-            assert command.call_args[0][-1] == "blah"
+            command.assert_called_with(pr_gh_repo, mock.ANY, "blah")
 
         rerender_dummy_commit.reset_mock()
         rerender_dummy_commit.return_value = True
