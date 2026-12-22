@@ -13,7 +13,6 @@ import functools
 import time
 import os
 import threading
-import subprocess
 import asyncio
 import tornado.escape
 import tornado.gen
@@ -44,7 +43,6 @@ import conda_forge_webservices.commands as commands
 import conda_forge_webservices.trusted_publishing as trusted_publishing
 import conda_forge_webservices.trusted_version_updates as trusted_version_updates
 from conda_forge_webservices._version import __version__
-from conda_forge_webservices.update_me import WEBSERVICE_PKGS
 from conda_forge_webservices.feedstock_outputs import (
     validate_feedstock_outputs,
     is_valid_feedstock_token,
@@ -809,30 +807,6 @@ class CommandHookHandler(WriteErrorAsJSONRequestHandler):
         else:
             LOGGER.info(f'Unhandled event "{event}".')
             self.set_status(204)
-
-
-def _get_current_versions():
-    r = subprocess.run(
-        ["conda", "list", "--json"],
-        capture_output=True,
-        check=True,
-        encoding="utf-8",
-    )
-    out = json.loads(r.stdout)
-    vers = {}
-    for item in out:
-        if item["name"] in WEBSERVICE_PKGS:
-            vers[item["name"]] = item["version"]
-    return vers
-
-
-class UpdateWebservicesVersionsHandler(WriteErrorAsJSONRequestHandler):
-    async def get(self):
-        vers = await tornado.ioloop.IOLoop.current().run_in_executor(
-            None,
-            _get_current_versions,
-        )
-        self.write(json.dumps(vers))
 
 
 def _repo_exists(feedstock):
@@ -1641,7 +1615,6 @@ def create_webapp():
             (r"/conda-forge-teams/org-hook", UpdateTeamHookHandler),
             (r"/conda-forge-teams/update", UpdateTeamsEndpointHandler),
             (r"/conda-forge-command/org-hook", CommandHookHandler),
-            (r"/conda-webservice-update/versions", UpdateWebservicesVersionsHandler),
             (r"/feedstock-outputs/validate", OutputsValidationHandler),
             (r"/feedstock-outputs/copy", OutputsCopyHandler),
             (
