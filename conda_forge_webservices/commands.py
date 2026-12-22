@@ -1544,6 +1544,11 @@ def make_noarch(gh_repo, branch):
             build_line = True
         new_lines.append(line)
     new_recipe_text = "".join(new_lines)
+
+    # AI generated code to not write files if recipe is not changed
+    # or has duplicate noarch lines
+    if new_recipe_text == recipe_text or re.search(r"^\s+noarch:", recipe_text, re.M):
+        return False
     _write_file(
         gh_repo=gh_repo,
         ref=branch,
