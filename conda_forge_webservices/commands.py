@@ -61,6 +61,15 @@ UPDATE_VERSION = re.compile(
     re.I,
 )
 
+BOT_ACTORS = (
+    "conda-forge-admin",
+    "conda-forge-bot",
+    "ghost",
+    "conda-forge-webservices",
+    "conda-forge-webservices[bot]",
+    "conda-forge-webservices [bot]",
+)
+
 
 class BadCondaForgeYmlError(Exception):
     pass
@@ -227,6 +236,16 @@ def reply_no_command(
         issue.create_comment(no_command_message)
 
 
+def _get_user_permission(repo, username):
+    if not re.fullmatch(GH_LOGIN, username, re.I):
+        return "none"
+
+    try:
+        return repo.get_collaborator_permission(username)
+    except Exception:
+        return "none"
+
+
 def pr_detailed_comment(
     org_name,
     repo_name,
@@ -282,14 +301,6 @@ def pr_detailed_comment(
                     )
                 return
 
-    if RESTART_CI.search(comment):
-        command_found = True
-        gh = get_gh_client()
-        repo = gh.get_repo(f"{org_name}/{repo_name}")
-        if comment_id is not None or review_id is not None:
-            add_reaction("rocket", repo, pr_num, comment_id, review_id)
-        restart_pull_request_ci(repo, int(pr_num))
-
     if PING_TEAM.search(comment):
         command_found = True
         # get the team
@@ -318,6 +329,24 @@ def pr_detailed_comment(
             """)
         pull.create_issue_comment(message)
 
+    # for PRs not on forks, only real people w/ permissions can do things besides
+    # pinging a team
+    gh = get_gh_client()
+    repo = gh.get_repo(f"{org_name}/{repo_name}")
+    if pr_owner == org_name and (
+        (actor in BOT_ACTORS)
+        or (_get_user_permission(repo, actor) not in ["write", "admin"])
+    ):
+        return
+
+    if RESTART_CI.search(comment):
+        command_found = True
+        gh = get_gh_client()
+        repo = gh.get_repo(f"{org_name}/{repo_name}")
+        if comment_id is not None or review_id is not None:
+            add_reaction("rocket", repo, pr_num, comment_id, review_id)
+        restart_pull_request_ci(repo, int(pr_num))
+
     if not is_allowed_cmd and RERUN_BOT.search(comment):
         command_found = True
         gh = get_gh_client()
@@ -330,14 +359,7 @@ def pr_detailed_comment(
     # below here we only allow staged recipes + feedstocks
     is_staged_recipes = repo_name == "staged-recipes"
     if not (repo_name.endswith("-feedstock") or is_staged_recipes):
-        if (not command_found) and actor not in [
-            "conda-forge-admin",
-            "conda-forge-bot",
-            "ghost",
-            "conda-forge-webservices",
-            "conda-forge-webservices[bot]",
-            "conda-forge-webservices [bot]",
-        ]:
+        if (not command_found) and actor not in BOT_ACTORS:
             reply_no_command(org_name, repo_name, pr_num, comment_id, review_id)
         return
 
@@ -350,14 +372,7 @@ def pr_detailed_comment(
         ]
 
     if not any(command.search(comment) for command in pr_commands):
-        if (not command_found) and actor not in [
-            "conda-forge-admin",
-            "conda-forge-bot",
-            "ghost",
-            "conda-forge-webservices",
-            "conda-forge-webservices[bot]",
-            "conda-forge-webservices [bot]",
-        ]:
+        if (not command_found) and actor not in BOT_ACTORS:
             reply_no_command(org_name, repo_name, pr_num, comment_id, review_id)
         return
 
