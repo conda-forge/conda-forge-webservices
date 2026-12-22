@@ -408,7 +408,7 @@ package:
   category: main
   optional: false
 - name: botocore
-  version: 1.45.3
+  version: 1.45.4
   manager: conda
   platform: linux-64
   dependencies:
@@ -416,10 +416,10 @@ package:
     python: '>=3.10'
     python-dateutil: '>=2.1,<5'
     urllib3: '>=1.25.4,!=2.2.0,<3'
-  url: https://conda.anaconda.org/conda-forge/noarch/botocore-1.45.3-pyhd8ed1ab_0.conda
+  url: https://conda.anaconda.org/conda-forge/noarch/botocore-1.45.4-pyhd8ed1ab_0.conda
   hash:
-    md5: cc1cdb69ae2535a29ae7c9497b0adb74
-    sha256: ae73b6a08b89087db9132bdac40bdcf68bab36105190858ca708af658cd1d1ed
+    md5: f39df783cf3c3b33563983a7fbb01d0d
+    sha256: 262364e279e7fe48b790c33dc8132ac0ee187488a6b8a0207108e62f0b9d61e1
   category: main
   optional: false
 - name: bzip2
@@ -682,7 +682,7 @@ package:
   category: main
   optional: false
 - name: conda
-  version: 26.11.0
+  version: 26.11.1
   manager: conda
   platform: linux-64
   dependencies:
@@ -712,10 +712,10 @@ package:
     setuptools: '>=60.0.0'
     tqdm: '>=4'
     truststore: '>=0.8.0'
-  url: https://conda.anaconda.org/conda-forge/linux-64/conda-26.11.0-py312h20c3967_0.conda
+  url: https://conda.anaconda.org/conda-forge/linux-64/conda-26.11.1-py312h20c3967_0.conda
   hash:
-    md5: f8a4537de0631ee92d98c7e5a54bbfb3
-    sha256: 93bbc390d88c754e128703e4175b6bc41ce0a5b5d491db909d18f04ea815ad77
+    md5: aeaf0e5b391a3f8bf0f96a45fd2604ee
+    sha256: 854bff77b367aa43bdbca4a010783054e3ef2fe7eabce0ae44daa7291313a001
   category: main
   optional: false
 - name: conda-build
@@ -3250,7 +3250,7 @@ package:
   category: main
   optional: false
 - name: libsolv
-  version: 0.7.41
+  version: 0.7.42
   manager: conda
   platform: linux-64
   dependencies:
@@ -3258,10 +3258,10 @@ package:
     libgcc: '>=15'
     libstdcxx: '>=15'
     libzlib: '>=1.3.2,<2.0a0'
-  url: https://conda.anaconda.org/conda-forge/linux-64/libsolv-0.7.41-h72ddc62_0.conda
+  url: https://conda.anaconda.org/conda-forge/linux-64/libsolv-0.7.42-h72ddc62_0.conda
   hash:
-    md5: bf225947b08a8017fb846ea94a83809a
-    sha256: 28ea835c466e7311e83a3a3def253a75a4307b3c0dc4bca1aa7596dfeba05bf6
+    md5: fd74bdfa2802ed506eda83e2b5ef98f7
+    sha256: a2edf182f0b30cc4b91c59331d6e9fb2ff63455d065cb3ded56aac475d09ede0
   category: main
   optional: false
 - name: libsqlite
