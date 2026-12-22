@@ -236,16 +236,6 @@ def reply_no_command(
         issue.create_comment(no_command_message)
 
 
-def _get_user_permission(repo, username):
-    if not re.fullmatch(GH_LOGIN, username, re.I):
-        return "none"
-
-    try:
-        return repo.get_collaborator_permission(username)
-    except Exception:
-        return "none"
-
-
 def pr_detailed_comment(
     org_name,
     repo_name,
