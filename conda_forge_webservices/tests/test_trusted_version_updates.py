@@ -691,6 +691,7 @@ def test_a_live_test_can_dispatch_at_its_branch(opening, monkeypatch):
     assert dispatched["dispatch_ref"] is None
 
 
+# test by AI
 def test_the_branch_is_deleted_if_no_pull_request_is_opened(opening, monkeypatch):
     def _open(*args, **kwargs):
         raise RuntimeError("no pull request")
