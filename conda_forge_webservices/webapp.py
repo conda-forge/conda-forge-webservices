@@ -1346,6 +1346,9 @@ class AutotickBotPayloadHookHandler(WriteErrorAsJSONRequestHandler):
                 and "[cf admin skip feedstocks]" not in commit_msg
                 and "[cf admin skip]" not in commit_msg
                 and repo_name.endswith("-feedstock")
+                # we do not want to spam the bot with reparsing requests
+                # when we are testing
+                and repo_name != "cf-autotick-bot-test-package-feedstock"
             ):
                 _run_in_background(
                     _dispatch_autotickbot_job,
