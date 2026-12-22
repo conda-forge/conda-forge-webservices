@@ -379,7 +379,7 @@ def pr_detailed_comment(
 
     message = None
 
-    if do_noarch and (not changed_anything):
+    if not is_staged_recipes and do_noarch and (not changed_anything):
         if message is None:
             message = textwrap.dedent("""
                 Hi! This is the friendly automated conda-forge-webservice.
@@ -1183,12 +1183,12 @@ def _update_user(gh_repo, branch, user, action: Literal["add", "remove"] = "add"
     return True
 
 
-def add_user(repo, user):
-    return _update_user(repo, user, action="add")
+def add_user(repo, branch, user):
+    return _update_user(repo, branch, user, action="add")
 
 
-def remove_user(repo, user):
-    return _update_user(repo, user, action="remove")
+def remove_user(repo, branch, user):
+    return _update_user(repo, branch, user, action="remove")
 
 
 def _get_cf_yml_contents_and_sha(gh_repo, ref):

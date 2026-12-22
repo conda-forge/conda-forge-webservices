@@ -15,7 +15,6 @@ from conda_forge_webservices.commands import (
     _find_reactable_comment,
     add_user,
     remove_user,
-    _determine_recipe_path,
     make_admin_feedstock_branch_via_api,
 )
 
@@ -97,7 +96,7 @@ def set_dummy_gh_token():
                 "@conda-forge-linter, lint",
             ],
         ),
-        pytest.param(
+        (
             "make_noarch",
             False,
             [
@@ -122,7 +121,6 @@ def set_dummy_gh_token():
                 "sure wish @conda-forge-admin would please add noarch python",
                 "sure wish @conda-forge-admin would add noarch python",
             ],
-            marks=pytest.mark.xfail(reason="make noarch command is disabled"),
         ),
         (
             "relint",
@@ -311,7 +309,7 @@ def test_pr_command_triggers(
                 "@conda-forge-linter, lint",
             ],
         ),
-        pytest.param(
+        (
             "make_noarch",
             [
                 "@conda-forge-admin, please add noarch python",
@@ -329,7 +327,6 @@ def test_pr_command_triggers(
                 "sure wish @conda-forge-admin would please add noarch python",
                 "sure wish @conda-forge-admin would add noarch python",
             ],
-            marks=pytest.mark.xfail(reason="make noarch command is disabled"),
         ),
         (
             "update_team",
@@ -676,11 +673,46 @@ def test_find_reactable_comment(number, comment_id, review_id):
 
 @pytest.fixture
 def pillow_feedstock(tmp_path):
-    yield Repo.clone_from(
+
+    repo = Repo.clone_from(
         "https://github.com/conda-forge/pillow-feedstock.git",
         tmp_path,
         depth=1,
     )
+
+    def _get_contents(fname, **kwargs):
+        full_pth = os.path.join(repo.working_dir, fname)
+        resp = mock.MagicMock()
+        resp.type = "file"
+        if os.path.exists(full_pth):
+            with open(full_pth) as fp:
+                resp.decoded_content = fp.read().encode("utf-8")
+        else:
+            resp.type = "blah"
+
+        return resp
+
+    def _write(pth, msg, value, *args, **kwargs):
+        with open(os.path.join(repo.working_dir, pth), "w") as fp:
+            fp.write(value)
+
+    gh_mock = mock.MagicMock()
+    gh_mock.get_contents = _get_contents
+    gh_mock.create_file = _write
+    gh_mock.update_file = _write
+    gh_mock.repo = repo
+    yield gh_mock
+
+
+def _determine_recipe_path(repo):
+    """Determine v1 or v0 path."""
+    recipe_path = os.path.join(repo.working_dir, "recipe", "meta.yaml")
+    if os.path.exists(recipe_path):
+        return recipe_path
+    v1_recipe_path = os.path.join(repo.working_dir, "recipe", "recipe.yaml")
+    if os.path.exists(v1_recipe_path):
+        return v1_recipe_path
+    return None
 
 
 def _read_codeowners_words(repo):
@@ -695,25 +727,25 @@ def _read_recipe_stripped_lines(repo):
 
 
 def test_add_and_remove_user(pillow_feedstock):
-    assert remove_user(pillow_feedstock, "doesnotexist") is False
-    assert "@doesnotexist" not in _read_codeowners_words(pillow_feedstock)
-    assert "- doesnotexist" not in _read_recipe_stripped_lines(pillow_feedstock)
+    assert remove_user(pillow_feedstock, "branch", "doesnotexist") is False
+    assert "@doesnotexist" not in _read_codeowners_words(pillow_feedstock.repo)
+    assert "- doesnotexist" not in _read_recipe_stripped_lines(pillow_feedstock.repo)
 
-    assert add_user(pillow_feedstock, "doesnotexist") is True
-    assert "@doesnotexist" in _read_codeowners_words(pillow_feedstock)
-    assert "- doesnotexist" in _read_recipe_stripped_lines(pillow_feedstock)
+    assert add_user(pillow_feedstock, "branch", "doesnotexist") is True
+    assert "@doesnotexist" in _read_codeowners_words(pillow_feedstock.repo)
+    assert "- doesnotexist" in _read_recipe_stripped_lines(pillow_feedstock.repo)
 
-    assert remove_user(pillow_feedstock, "doesnotexist") is True
-    assert "@doesnotexist" not in _read_codeowners_words(pillow_feedstock)
-    assert "- doesnotexist" not in _read_recipe_stripped_lines(pillow_feedstock)
+    assert remove_user(pillow_feedstock, "branch", "doesnotexist") is True
+    assert "@doesnotexist" not in _read_codeowners_words(pillow_feedstock.repo)
+    assert "- doesnotexist" not in _read_recipe_stripped_lines(pillow_feedstock.repo)
 
     os.rename(
-        os.path.join(pillow_feedstock.working_dir, "recipe"),
-        os.path.join(pillow_feedstock.working_dir, "recipe-moved"),
+        os.path.join(pillow_feedstock.repo.working_dir, "recipe"),
+        os.path.join(pillow_feedstock.repo.working_dir, "recipe-moved"),
     )
-    assert remove_user(pillow_feedstock, "doesnotexist") is None
-    assert "@doesnotexist" not in _read_codeowners_words(pillow_feedstock)
-    assert "- doesnotexist" not in _read_recipe_stripped_lines(pillow_feedstock)
+    assert remove_user(pillow_feedstock, "branch", "doesnotexist") is None
+    assert "@doesnotexist" not in _read_codeowners_words(pillow_feedstock.repo)
+    assert "- doesnotexist" not in _read_recipe_stripped_lines(pillow_feedstock.repo)
 
 
 @mock.patch("conda_forge_webservices.commands.add_bot_rerun_label")
