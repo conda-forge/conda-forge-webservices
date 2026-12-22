@@ -375,7 +375,10 @@ def pr_detailed_comment(
         if do_noarch:
             gh = get_gh_client()
             forked_user_gh_repo = gh.get_repo(f"{pr_owner}/{pr_repo}")
-            changed_anything |= make_noarch(forked_user_gh_repo, pr_branch)
+            try:
+                changed_anything |= make_noarch(forked_user_gh_repo, pr_branch)
+            except Exception:
+                changed_anything = False
 
     message = None
 
