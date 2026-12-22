@@ -755,15 +755,15 @@ def _read_recipe_stripped_lines(repo):
 def test_add_and_remove_user(pillow_feedstock):
     assert remove_user(pillow_feedstock, "branch", "doesnotexist") is False
     assert "@doesnotexist" not in _read_codeowners_words(pillow_feedstock.repo)
-    assert "- doesnotexist" not in _read_recipe_stripped_lines(pillow_feedstock.repo)
+    assert '- "doesnotexist"' not in _read_recipe_stripped_lines(pillow_feedstock.repo)
 
     assert add_user(pillow_feedstock, "branch", "doesnotexist") is True
     assert "@doesnotexist" in _read_codeowners_words(pillow_feedstock.repo)
-    assert "- doesnotexist" in _read_recipe_stripped_lines(pillow_feedstock.repo)
+    assert '- "doesnotexist"' in _read_recipe_stripped_lines(pillow_feedstock.repo)
 
     assert remove_user(pillow_feedstock, "branch", "doesnotexist") is True
     assert "@doesnotexist" not in _read_codeowners_words(pillow_feedstock.repo)
-    assert "- doesnotexist" not in _read_recipe_stripped_lines(pillow_feedstock.repo)
+    assert '- "doesnotexist"' not in _read_recipe_stripped_lines(pillow_feedstock.repo)
 
     os.rename(
         os.path.join(pillow_feedstock.repo.working_dir, "recipe"),
@@ -771,7 +771,7 @@ def test_add_and_remove_user(pillow_feedstock):
     )
     assert remove_user(pillow_feedstock, "branch", "doesnotexist") is None
     assert "@doesnotexist" not in _read_codeowners_words(pillow_feedstock.repo)
-    assert "- doesnotexist" not in _read_recipe_stripped_lines(pillow_feedstock.repo)
+    assert '- "doesnotexist"' not in _read_recipe_stripped_lines(pillow_feedstock.repo)
 
 
 @mock.patch("conda_forge_webservices.commands.add_bot_rerun_label")
