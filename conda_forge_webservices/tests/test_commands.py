@@ -248,6 +248,32 @@ def test_pr_command_triggers(
         command.assert_not_called()
 
 
+@mock.patch("conda_forge_webservices.commands.add_bot_rerun_label")
+@mock.patch("conda_forge_webservices.commands.rerender")
+@mock.patch("conda_forge_webservices.commands.convert_v1")
+@mock.patch("conda_forge_webservices.commands.make_noarch")
+@mock.patch("conda_forge_webservices.commands.relint")
+@mock.patch("conda_forge_webservices.commands.update_team")
+@mock.patch("conda_forge_webservices.commands.get_gh_client")
+def test_pr_command_only_forks(
+    gh,
+    update_team,
+    relint,
+    make_noarch,
+    convert_v1,
+    rerender,
+    add_bot_rerun_label,
+):
+    command = make_noarch
+    msg = "@conda-forge-admin, please add noarch python"
+
+    command.reset_mock()
+    gh.reset_mock()
+    print(msg, end=" " * 30 + "\r")
+    pr_detailed_comment(msg, pr_owner="conda-forge")
+    command.assert_not_called()
+
+
 @pytest.mark.parametrize(
     "command,should,should_not",
     [
