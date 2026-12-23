@@ -90,3 +90,30 @@ def test_update_feedstock_default_branch_changed():
         GITMODULES.decode().replace("refs/heads/master", "refs/heads/main"), "utf-8"
     )
     assert ".gitmodules" in _tree_entries(feedstocks)
+
+
+def test_update_feedstock_api_behind_webhook():
+    feedstocks = mock.MagicMock()
+    feedstocks.get_git_tree.return_value = mock.Mock(
+        sha="base-tree-sha", tree=[mock.Mock(path=".gitmodules", sha="gitmodules-sha")]
+    )
+    feedstocks.get_git_blob.return_value.content = base64.encodebytes(
+        GITMODULES
+    ).decode()
+
+    feedstock = mock.MagicMock(default_branch="main")
+    feedstock.get_commits.return_value = [mock.Mock(sha="old-sha")]
+    feedstock.compare.return_value.status = "behind"
+
+    repos = {
+        "conda-forge/feedstocks": feedstocks,
+        "conda-forge/cycler-feedstock": feedstock,
+    }
+    with mock.patch.object(feedstocks_service, "get_gh_client") as get_gh_client:
+        get_gh_client.return_value.get_repo.side_effect = repos.__getitem__
+        feedstocks_service.handle_feedstock_event(
+            "conda-forge", "cycler-feedstock", "refs/heads/main", "new-sha"
+        )
+
+    feedstock.compare.assert_called_once_with("new-sha", "old-sha")
+    assert _tree_entries(feedstocks)["feedstocks/cycler"][2] == "new-sha"
