@@ -14,11 +14,7 @@ from typing import Literal
 
 # from .utils import tmp_directory
 from .linting import (
-    compute_lint_message,
-    comment_on_pr,
-    set_pr_status,
     lint_via_github_actions,
-    LINT_VIA_GHA,
 )
 from .update_teams import update_team
 from .utils import (
@@ -1622,23 +1618,10 @@ def make_noarch(gh_repo, branch):
 
 def relint(owner, repo_name, pr_num):
     pr = int(pr_num)
-    if LINT_VIA_GHA:
-        lint_via_github_actions(
-            f"{owner}/{repo_name}",
-            pr,
-        )
-    else:
-        lint_info = compute_lint_message(
-            owner,
-            repo_name,
-            pr,
-            repo_name == "staged-recipes",
-        )
-        if not lint_info:
-            LOGGER.warning("Linting was skipped.")
-        else:
-            msg = comment_on_pr(owner, repo_name, pr, lint_info["message"], force=True)
-            set_pr_status(owner, repo_name, lint_info, target_url=msg.html_url)
+    lint_via_github_actions(
+        f"{owner}/{repo_name}",
+        pr,
+    )
 
 
 def add_bot_rerun_label(repo, pr_num):
