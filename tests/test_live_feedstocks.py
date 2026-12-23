@@ -46,6 +46,7 @@ def _add_submodule_at_old_sha(feedstock_name, verbose=False):
         _run_git_cmd(
             "submodule",
             "add",
+            "-f",
             f"https://github.com/conda-forge/{feedstock_name}-feedstock",
             smod_pth,
             verbose=verbose,
