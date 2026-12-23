@@ -384,14 +384,46 @@ class LintingHookHandler(WriteErrorAsJSONRequestHandler):
                 self.set_status(204)
                 return
 
-            # for merge groups, we pass the SHA of the merge commit
-            _run_in_background(
-                _run_gha_linting_pure_args,
-                body["repository"]["full_name"],
-                pr_id,
-                None if event == "pull_request" else body["merge_group"]["head_sha"],
-            )
-            self.set_status(202)
+            if linting.LINT_VIA_GHA:
+                # for merge groups, we pass the SHA of the merge commit
+                _run_in_background(
+                    _run_gha_linting_pure_args,
+                    body["repository"]["full_name"],
+                    pr_id,
+                    None
+                    if event == "pull_request"
+                    else body["merge_group"]["head_sha"],
+                )
+                self.set_status(202)
+            else:
+                log_title_and_message_at_level(
+                    level="info",
+                    title=f"linting: {body['repository']['full_name']}#{pr_id}",
+                )
+
+                lint_info = await tornado.ioloop.IOLoop.current().run_in_executor(
+                    _worker_pool("command"),
+                    linting.compute_lint_message,
+                    owner,
+                    repo_name,
+                    pr_id,
+                    repo_name == "staged-recipes",
+                )
+                if lint_info:
+                    msg = linting.comment_on_pr(
+                        owner,
+                        repo_name,
+                        pr_id,
+                        lint_info["message"],
+                        search="conda-forge-linting service",
+                    )
+                    linting.set_pr_status(
+                        owner,
+                        repo_name,
+                        lint_info,
+                        target_url=msg.html_url,
+                    )
+                self.set_status(200)
         else:
             LOGGER.info(f'Unhandled event "{event}".')
             self.set_status(204)
@@ -1525,14 +1557,18 @@ class StagedRecipesMergeQueueLintingEndpointHandler(WriteErrorAsJSONRequestHandl
                 self.set_status(204)
                 return
 
-            # for merge groups, we pass the SHA of the merge commit
-            _run_in_background(
-                _run_gha_linting_pure_args,
-                full_name,
-                pr_id,
-                head_sha,
-            )
-            self.set_status(202)
+            if linting.LINT_VIA_GHA:
+                # for merge groups, we pass the SHA of the merge commit
+                _run_in_background(
+                    _run_gha_linting_pure_args,
+                    full_name,
+                    pr_id,
+                    head_sha,
+                )
+                self.set_status(202)
+            else:
+                self.set_status(501)
+                self.write_error(501)
         else:
             self.set_status(401)
             self.write_error(401)
