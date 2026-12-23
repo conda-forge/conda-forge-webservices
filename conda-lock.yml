@@ -106,7 +106,7 @@ package:
   category: main
   optional: false
 - name: anaconda-client
-  version: 1.16.0
+  version: 1.17.0
   manager: conda
   platform: linux-64
   dependencies:
@@ -129,11 +129,12 @@ package:
     requests-toolbelt: '>=0.9.1'
     setuptools: '>=58.0.4'
     tqdm: '>=4.56.0'
+    typer: '>=0.17,<0.26'
     urllib3: '>=1.26.4'
-  url: https://conda.anaconda.org/conda-forge/noarch/anaconda-client-1.16.0-pyh5ded981_1.conda
+  url: https://conda.anaconda.org/conda-forge/noarch/anaconda-client-1.17.0-pyh5ded981_0.conda
   hash:
-    md5: 876e00ab553e783b36b477bfd413e03b
-    sha256: fb8de019f35336568a927191da1e19012607e08a31a552b1ff2c28d0b9556c39
+    md5: ef99faa43caeec3ce3e735a2fb32790f
+    sha256: c485afc7a631417af08ffabb546d4392eb0dc8cc7972714939ff8747cefbcfdf
   category: main
   optional: false
 - name: anaconda-opentelemetry
@@ -408,7 +409,7 @@ package:
   category: main
   optional: false
 - name: botocore
-  version: 1.45.4
+  version: 1.45.5
   manager: conda
   platform: linux-64
   dependencies:
@@ -416,10 +417,10 @@ package:
     python: '>=3.10'
     python-dateutil: '>=2.1,<5'
     urllib3: '>=1.25.4,!=2.2.0,<3'
-  url: https://conda.anaconda.org/conda-forge/noarch/botocore-1.45.4-pyhd8ed1ab_0.conda
+  url: https://conda.anaconda.org/conda-forge/noarch/botocore-1.45.5-pyhd8ed1ab_0.conda
   hash:
-    md5: f39df783cf3c3b33563983a7fbb01d0d
-    sha256: 262364e279e7fe48b790c33dc8132ac0ee187488a6b8a0207108e62f0b9d61e1
+    md5: 38d6471e4467fdb31e5256cad5b5cf78
+    sha256: dbd1eddda209eb0b7ba36b3e660121850e325c34e491900793d94c8c1f31cd7f
   category: main
   optional: false
 - name: bzip2
@@ -805,14 +806,14 @@ package:
   category: main
   optional: false
 - name: conda-forge-pinning
-  version: 2026.12.21.20.13.41
+  version: 2026.12.22.19.08.16
   manager: conda
   platform: linux-64
   dependencies: {}
-  url: https://conda.anaconda.org/conda-forge/noarch/conda-forge-pinning-2026.12.21.20.13.41-hd8ed1ab_1.conda
+  url: https://conda.anaconda.org/conda-forge/noarch/conda-forge-pinning-2026.12.22.19.08.16-hd8ed1ab_1.conda
   hash:
-    md5: b633dfa7dcbbe4ba8e9368646f0de077
-    sha256: a6d987bd8abef75a8e7f71c4edec895cd25768d0c459657061bd142185604af4
+    md5: 15691d9cb08268889ab49a8337531625
+    sha256: f99cee05c791caba632395bbe623ad2619cb96eeb04c16d70dc5450c9a7fe6bc
   category: main
   optional: false
 - name: conda-forge-tick
@@ -5463,20 +5464,19 @@ package:
   category: main
   optional: false
 - name: typer
-  version: 0.29.5
+  version: 0.25.1
   manager: conda
   platform: linux-64
   dependencies:
     annotated-doc: '>=0.0.2'
-    colorama: ''
-    pydantic: '>=2.5.3'
-    python: '>=3.11'
+    click: '>=8.2.1'
+    python: '>=3.10'
     rich: '>=13.8.0'
     shellingham: '>=1.3.0'
-  url: https://conda.anaconda.org/conda-forge/noarch/typer-0.29.5-pyh5ded981_0.conda
+  url: https://conda.anaconda.org/conda-forge/noarch/typer-0.25.1-pyhcf101f3_0.conda
   hash:
-    md5: e3ddac166dbdd77c2011ffd112992d64
-    sha256: 757aec4d02541f1dad48b65ba3dba8db2fc58f707eb6665154e9e7417c8ef148
+    md5: ef114c2eb2ff19f6bf616c81f4710841
+    sha256: 18fc3a27bc995318d09142fe16d01ea454e76f377bf8f68db03b8b18f11085ed
   category: main
   optional: false
 - name: typing-extensions
