@@ -58,6 +58,7 @@ def _add_submodule_at_old_sha(feedstock_name, verbose=False):
             )
         _run_git_cmd(
             "add",
+            "-f",
             smod_pth,
             ".gitmodules",
             verbose=verbose,
