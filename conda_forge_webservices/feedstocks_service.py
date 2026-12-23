@@ -98,8 +98,12 @@ def _run_update_feedstock(
     # A gitlink without an entry in .gitmodules breaks `git submodule` for the whole
     # repo, so new feedstocks and changes of the default branch have to go in the
     # same commit. The file is too big for the contents API, so we read the blob.
-    gitmodules_sha = next(e.sha for e in base_tree.tree if e.path == ".gitmodules")
-    gitmodules = base64.b64decode(repo.get_git_blob(gitmodules_sha).content)
+    try:
+        gitmodules_sha = next(e.sha for e in base_tree.tree if e.path == ".gitmodules")
+        gitmodules = base64.b64decode(repo.get_git_blob(gitmodules_sha).content)
+    except StopIteration:
+        gitmodules_sha = None
+        gitmodules = b""
     new_gitmodules = _update_gitmodules(
         gitmodules,
         feedstock_name,
