@@ -28,11 +28,9 @@ def _clone_repo_and_pushd(verbose=False):
             if verbose:
                 print("cloning...", flush=True)
             _run_git_cmd(
-                [
-                    "clone",
-                    "https://x-access-token:{os.environ['GH_TOKEN']}@github.com/conda-forge/"
-                    "cf-autotick-bot-test-package-feedstock.git",
-                ],
+                "clone",
+                "https://x-access-token:{os.environ['GH_TOKEN']}@github.com/conda-forge/"
+                "cf-autotick-bot-test-package-feedstock.git",
                 verbose=verbose,
             )
 
