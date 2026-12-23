@@ -14,10 +14,9 @@ from conda_forge_webservices.utils import with_action_url
 LOGGER = logging.getLogger("conda_forge_webservices.feedstocks_service")
 
 
-def handle_feedstock_event(org_name, repo_name, lock):
+def handle_feedstock_event(org_name, repo_name):
     if repo_name.endswith("-feedstock"):
-        with lock:
-            update_feedstock(org_name, repo_name)
+        update_feedstock(org_name, repo_name)
         return True
     return False
 
