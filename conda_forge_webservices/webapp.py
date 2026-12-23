@@ -83,9 +83,9 @@ def _worker_pool(kind):
                 # needed for mocks in testing
                 COMMAND_POOL = ThreadPoolExecutor(max_workers=2)
             else:
-                # we have to use one one process here because the commands
-                # run git operations via the API which are not safe to run
-                # concurrently
+                # we only use one process here to conserve memory.
+                # we have to use a process because the commands
+                # run git operations which are not thread safe.
                 COMMAND_POOL = ProcessPoolExecutor(max_workers=1)
         return COMMAND_POOL
     elif kind == "upload":
@@ -577,8 +577,6 @@ class UpdateFeedstockHookHandler(WriteErrorAsJSONRequestHandler):
                     feedstocks_service.handle_feedstock_event,
                     owner,
                     repo_name,
-                    ref,
-                    body["after"],
                 )
                 tornado.ioloop.IOLoop.current().add_future(handled, _complete_future)
                 self.set_status(202)
