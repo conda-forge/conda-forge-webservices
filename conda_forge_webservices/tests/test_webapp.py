@@ -110,14 +110,9 @@ class TestBucketHandler(TestHandlerBase):
         "conda_forge_webservices.linting.lint_via_github_actions", return_value=None
     )
     @mock.patch(
-        "conda_forge_webservices.linting.compute_lint_message", return_value=None
-    )
-    @mock.patch("conda_forge_webservices.linting.set_pr_status", return_value=None)
-    @mock.patch(
         "conda_forge_webservices.github_actions_integration.automerge.set_automerge_status",
         return_value=None,
     )
-    @mock.patch("conda_forge_webservices.linting.comment_on_pr", return_value=None)
     @mock.patch(
         "conda_forge_webservices.feedstocks_service.update_feedstock", return_value=None
     )
@@ -430,21 +425,13 @@ class TestBucketHandler(TestHandlerBase):
         self.assertEqual(response.code, 202)
 
     @mock.patch(
-        "conda_forge_webservices.linting.compute_lint_message",
-        return_value={"message": mock.sentinel.message},
+        "conda_forge_webservices.linting.lint_via_github_actions",
     )
-    @mock.patch(
-        "conda_forge_webservices.linting.comment_on_pr",
-        return_value=mock.MagicMock(html_url=mock.sentinel.html_url),
-    )
-    @mock.patch("conda_forge_webservices.linting.set_pr_status")
     @mock.patch(
         "conda_forge_webservices.github_actions_integration.automerge.set_automerge_status",
         return_value=None,
     )
-    def test_staged_recipes_stale(
-        self, set_automerge_status, set_pr_status, comment_on_pr, compute_lint_message
-    ):
+    def test_staged_recipes_stale(self, set_automerge_status, lint_via_gha):
         PR_number = 16
         body = {
             "repository": {
@@ -478,11 +465,7 @@ class TestBucketHandler(TestHandlerBase):
         )
 
         self.assertEqual(response.code, 204)
-        compute_lint_message.assert_not_called()
-
-        comment_on_pr.assert_not_called()
-
-        set_pr_status.assert_not_called()
+        lint_via_gha.assert_not_called()
 
     @mock.patch("conda_forge_webservices.update_teams.update_team", return_value=None)
     def test_update_team_endpoint(self, update_team_mock):
