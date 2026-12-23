@@ -154,6 +154,7 @@ jobs:
           export CF_WEBSERVICES_TEST=1
           pytest -v conda_forge_webservices
         env:
+          TEST_GH_TOKEN: ${{ github.token }}
           PROD_BINSTAR_TOKEN: ${{ secrets.PROD_BINSTAR_TOKEN }}
           STAGING_BINSTAR_TOKEN: ${{ secrets.HEROKU_ONLY_STAGING_BINSTAR_TOKEN }}
           ACTION_URL: "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}"
