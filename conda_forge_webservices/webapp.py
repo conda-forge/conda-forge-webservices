@@ -577,6 +577,8 @@ class UpdateFeedstockHookHandler(WriteErrorAsJSONRequestHandler):
                     feedstocks_service.handle_feedstock_event,
                     owner,
                     repo_name,
+                    ref,
+                    body["after"],
                 )
                 tornado.ioloop.IOLoop.current().add_future(handled, _complete_future)
                 self.set_status(202)
