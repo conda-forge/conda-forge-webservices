@@ -7,6 +7,7 @@ import tempfile
 from contextlib import contextmanager
 
 import github
+import pytest
 from flaky import flaky
 
 from conda_forge_webservices.feedstocks_service import update_feedstock
@@ -38,6 +39,41 @@ def _clone_repo_and_pushd(verbose=False):
                 yield
 
 
+def _add_submodule_at_old_sha(feedstock_name, verbose=False):
+    smod_pth = f"feedstocks/{feedstock_name}"
+    with _clone_repo_and_pushd(verbose=verbose):
+        os.makedirs("feedstocks", exist_ok=True)
+        _run_git_cmd(
+            "submodule",
+            "add",
+            f"https://github.com/conda-forge/{feedstock_name}-feedstock",
+            smod_pth,
+            verbose=verbose,
+        )
+        with pushd(smod_pth):
+            _run_git_cmd(
+                "checkout",
+                "f57c7e6908304842ee71f705e973aad0cc5e463d",
+                verbose=verbose,
+            )
+        _run_git_cmd(
+            "add",
+            smod_pth,
+            ".gitmodules",
+            verbose=verbose,
+        )
+        _run_git_cmd(
+            "commit",
+            "-m",
+            "[ci skip] add old submodule to update",
+            verbose=verbose,
+        )
+        _run_git_cmd(
+            "push",
+            verbose=verbose,
+        )
+
+
 def _remove_any_submodules(verbose=False):
     with _clone_repo_and_pushd(verbose=verbose):
         snames = glob.glob("feedstocks/*")
@@ -50,7 +86,7 @@ def _remove_any_submodules(verbose=False):
                 "[ci skip] removed submodule " + sname,
                 verbose=verbose,
             )
-            _run_git_cmd("push")
+            _run_git_cmd("push", verbose=verbose)
 
 
 def _assert_submodule_exists(sname, curr_sha, verbose=False):
@@ -67,8 +103,9 @@ def _assert_submodule_exists(sname, curr_sha, verbose=False):
         assert sha == curr_sha
 
 
+@pytest.mark.parametrize("update", [False, True])
 @flaky
-def test_live_feedstocks(skip_if_no_tokens):
+def test_live_feedstocks(skip_if_no_tokens, update):
     org_name = "conda-forge"
     repo_name = "ngmix-feedstock"
     # we make the link into this repo for testing
@@ -83,6 +120,8 @@ def test_live_feedstocks(skip_if_no_tokens):
     verbose = True
     try:
         _remove_any_submodules(verbose=verbose)
+        if update:
+            _add_submodule_at_old_sha(feedstock_name, verbose=verbose)
         update_feedstock(
             org_name, repo_name, ref=None, after=None, feedstocks_name=feedstocks_name
         )
