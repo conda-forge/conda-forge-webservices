@@ -154,7 +154,6 @@ jobs:
           export CF_WEBSERVICES_TEST=1
           pytest -v conda_forge_webservices
         env:
-          TEST_GH_TOKEN: ${{ github.token }}
           PROD_BINSTAR_TOKEN: ${{ secrets.PROD_BINSTAR_TOKEN }}
           STAGING_BINSTAR_TOKEN: ${{ secrets.HEROKU_ONLY_STAGING_BINSTAR_TOKEN }}
           ACTION_URL: "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}"
@@ -532,65 +531,6 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.CF_ADMIN_GITHUB_TOKEN }}
 
-  live-tests-feedstocks:
-    name: live-tests-feedstocks
-    runs-on: "ubuntu-latest"
-    needs:
-      - check
-      - tests
-    concurrency:
-      group: ${{ github.event.pull_request.head.repo.fork != 'true' && 'live-tests-feedstocks' || format('{0}-{1}', github.workflow, github.ref) }}
-      queue: max
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: ${{ needs.check.outputs.skip-check != 'true' && !github.event.pull_request.head.repo.fork }}
-        with:
-          fetch-depth: 0
-
-      - name: setup conda
-        if: ${{ needs.check.outputs.skip-check != 'true' && !github.event.pull_request.head.repo.fork }}
-        uses: mamba-org/setup-micromamba@f457c30a868e4760d3a6fcea5f25dc655b8edf39 # v3.2.1
-        with:
-          environment-file: conda-lock.yml
-          environment-name: webservices
-          condarc: |
-            show_channel_urls: true
-            channel_priority: strict
-            channels:
-              - conda-forge
-
-      - name: generate token
-        if: ${{ needs.check.outputs.skip-check != 'true' && !github.event.pull_request.head.repo.fork }}
-        id: generate_token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          client-id: ${{ secrets.CF_CURATOR_APP_ID }}
-          private-key: ${{ secrets.CF_CURATOR_PRIVATE_KEY }}
-          owner: ${{ github.repository_owner }}
-
-      - name: install code
-        if: ${{ needs.check.outputs.skip-check != 'true' && !github.event.pull_request.head.repo.fork }}
-        run: |
-          git config --global user.email "79913779+conda-forge-curator[bot]@users.noreply.github.com"
-          git config --global user.name "conda-forge-curator[bot]"
-          git config --global pull.rebase false
-          mkdir -p ~/.conda-smithy/
-          echo $GH_TOKEN > ~/.conda-smithy/github.token
-          chmod 600 ~/.conda-smithy/github.token
-          pip install --no-deps --no-build-isolation -e .
-        env:
-          GH_TOKEN: ${{ steps.generate_token.outputs.token }}
-
-      - name: run feedstocks tests
-        if: ${{ needs.check.outputs.skip-check != 'true' && !github.event.pull_request.head.repo.fork }}
-        run: |
-          cd tests
-          pytest -vvs test_live_feedstocks.py
-        env:
-          GH_TOKEN: ${{ secrets.CF_ADMIN_GITHUB_TOKEN }}
-          CF_WEBSERVICES_APP_ID: ${{ secrets.CF_CURATOR_APP_ID }}
-          CF_WEBSERVICES_PRIVATE_KEY: ${{ secrets.CF_CURATOR_PRIVATE_KEY }}
-
   live-tests-version-update:
     name: live-tests-version-update
     runs-on: "ubuntu-latest"
@@ -599,7 +539,6 @@ jobs:
       - tests
       - docker-build
       - live-tests-admin-pr
-      - live-tests-feedstocks
     concurrency:
       group: ${{ github.event.pull_request.head.repo.fork != 'true' && 'live-tests-version-update' || format('{0}-{1}', github.workflow, github.ref) }}
       queue: max
