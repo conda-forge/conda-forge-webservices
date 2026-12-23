@@ -21,7 +21,6 @@ import tornado.ioloop
 import tornado.web
 import hmac
 import hashlib
-import multiprocessing
 import uuid
 import json
 from concurrent.futures import Future, ProcessPoolExecutor, ThreadPoolExecutor
@@ -64,8 +63,6 @@ from conda_forge_webservices.tokens import (
 LOGGER = logging.getLogger("conda_forge_webservices")
 
 COMMAND_POOL = None
-MP_MANAGER = None
-COMMAND_LOCK = None
 COPYLOCK = None
 UPLOAD_POOL = None
 
@@ -76,9 +73,7 @@ def _init_upload_pool_processes(lock):
 
 
 def _worker_pool(kind):
-    global MP_MANAGER
     global COMMAND_POOL
-    global COMMAND_LOCK
     global UPLOAD_POOL
     global COPYLOCK
 
@@ -86,14 +81,11 @@ def _worker_pool(kind):
         if COMMAND_POOL is None:
             if "PYTEST_CURRENT_TEST" in os.environ:
                 # needed for mocks in testing
-                COMMAND_LOCK = threading.RLock()
                 COMMAND_POOL = ThreadPoolExecutor(max_workers=2)
             else:
-                # we only use one process here to conserve memory.
-                # we have to use a process because the commands
-                # run git operations which are not thread safe.
-                MP_MANAGER = multiprocessing.Manager()
-                COMMAND_LOCK = MP_MANAGER.RLock()
+                # we have to use one one process here because the commands
+                # run git operations via the API which are not safe to run
+                # concurrently
                 COMMAND_POOL = ProcessPoolExecutor(max_workers=1)
         return COMMAND_POOL
     elif kind == "upload":
@@ -585,7 +577,6 @@ class UpdateFeedstockHookHandler(WriteErrorAsJSONRequestHandler):
                     feedstocks_service.handle_feedstock_event,
                     owner,
                     repo_name,
-                    COMMAND_LOCK,
                 )
                 tornado.ioloop.IOLoop.current().add_future(handled, _complete_future)
                 self.set_status(202)
