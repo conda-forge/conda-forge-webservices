@@ -692,12 +692,15 @@ def test_find_reactable_comment(number, comment_id, review_id):
     - https://github.com/conda-forge/conda-pypi-feedstock/issues/4#issuecomment-2178549014
         A comment in the discussion
     """
-    # the use of a separate test token was suggested by AI
+    # the use of no token here token was identified by AI as a possible reason for hangs
+    # AI suggested that we use a separate test token to avoid any issues with GH_TOKEN
+    # for other tests
+    # AI also suggested to turn down the total retries to 3 so things fail faster
     gh = github.Github(
         auth=github.Auth.Token(os.environ["TEST_GH_TOKEN"])
         if "TEST_GH_TOKEN" in os.environ
         else None,
-        retry=github_retry(),
+        retry=github_retry(total=3),
     )
     repo = gh.get_repo("conda-forge/conda-pypi-feedstock")
     comment = _find_reactable_comment(repo, number, comment_id, review_id)
