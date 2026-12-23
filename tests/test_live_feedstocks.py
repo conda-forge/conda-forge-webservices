@@ -27,13 +27,13 @@ def _clone_repo_and_pushd(verbose=False):
         with pushd(tmpdir):
             if verbose:
                 print("cloning...", flush=True)
-            subprocess.run(
+            _run_git_cmd(
                 [
-                    "git",
                     "clone",
-                    "https://github.com/conda-forge/cf-autotick-bot-test-package-feedstock.git",
+                    "https://x-access-token:{os.environ['GH_TOKEN']}@github.com/conda-forge/"
+                    "cf-autotick-bot-test-package-feedstock.git",
                 ],
-                check=True,
+                verbose=verbose,
             )
 
             with pushd("cf-autotick-bot-test-package-feedstock"):
@@ -44,7 +44,6 @@ def _remove_any_submodules(verbose=False):
     with _clone_repo_and_pushd(verbose=verbose):
         snames = glob.glob("feedstocks/*")
         for sname in snames:
-            _run_git_cmd("submodule", "deinit", "-f", sname, verbose=verbose)
             _run_git_cmd("rm", "-f", sname, verbose=verbose)
             _run_git_cmd(
                 "commit",
@@ -64,7 +63,7 @@ def _assert_submodule_exists(sname, curr_sha, verbose=False):
         assert sname in gitmods
 
         sha = subprocess.check_output(
-            ["git", "-C", sname, "rev-parse", "HEAD"],
+            ["git", "rev-parse", f"HEAD:{sname}"],
             text=True,
         ).strip()
         assert sha == curr_sha
