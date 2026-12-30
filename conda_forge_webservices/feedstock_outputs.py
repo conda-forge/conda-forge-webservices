@@ -9,6 +9,7 @@ import urllib.parse
 import functools
 import logging
 import base64
+import re
 import time
 
 import requests
@@ -38,8 +39,24 @@ POST_STAGING = "cf-post-staging"
 PROD = "conda-forge"
 STAGING_LABEL = "cf-staging-do-not-use"
 
+# The repos that may ask for a copy. The name comes from the caller and goes into
+# URLs, so it must not hold anything that a URL treats in a special way ("/", "%",
+# "?", "#"). A few feedstocks start with an underscore (e.g., _openmp_mutex).
+# This is used with fullmatch since $ also matches before a newline.
+FEEDSTOCK_NAME_RE = re.compile(
+    r"[A-Za-z0-9_][A-Za-z0-9._-]{0,99}-feedstock|staged-recipes"
+)
+
+
+def is_valid_feedstock_repo_name(name):
+    """Test if a name sent by a caller can be the name of a feedstock repo."""
+    return isinstance(name, str) and FEEDSTOCK_NAME_RE.fullmatch(name) is not None
+
 
 def is_valid_feedstock_token(user, project, feedstock_token, provider=None):
+    if not is_valid_feedstock_repo_name(project):
+        return False
+
     gh_token = get_app_token_for_webservices_only()
     r = requests.get(
         f"https://api.github.com/repos/{user}/"
@@ -438,7 +455,7 @@ def _is_valid_feedstock_output(
     """
     gh_token = get_app_token_for_webservices_only()
 
-    feedstock = feedstock_repo_name.rsplit("-feedstock", 1)[0]
+    feedstock = feedstock_repo_name.removesuffix("-feedstock")
 
     valid = dict.fromkeys(outputs, False)
 
@@ -536,6 +553,10 @@ def validate_feedstock_outputs(
     valid = dict.fromkeys(outputs, False)
 
     errors = []
+
+    if not is_valid_feedstock_repo_name(feedstock_repo_name):
+        errors.append(f"feedstock name '{feedstock_repo_name}' is not valid")
+        return valid, errors
 
     # first ensure that the outputs are correctly formatted
     # do not pass any incorrectly formatted outputs to the

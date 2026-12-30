@@ -45,6 +45,7 @@ import conda_forge_webservices.trusted_version_updates as trusted_version_update
 from conda_forge_webservices._version import __version__
 from conda_forge_webservices.feedstock_outputs import (
     validate_feedstock_outputs,
+    is_valid_feedstock_repo_name,
     is_valid_feedstock_token,
     comment_on_outputs_copy,
     stage_dist_to_post_staging_and_possibly_copy_to_prod,
@@ -915,7 +916,9 @@ def _run_single_copy_job(
     comment_on_error,
     git_sha,
 ):
-    if feedstock_repo_name is not None and len(feedstock_repo_name) > 0:
+    if feedstock_repo_name is not None and is_valid_feedstock_repo_name(
+        feedstock_repo_name
+    ):
         feedstock_exists = _repo_exists(feedstock_repo_name)
     else:
         feedstock_exists = False

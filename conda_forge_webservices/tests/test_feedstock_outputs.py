@@ -16,6 +16,8 @@ from conda_forge_webservices.feedstock_outputs import (
     _get_ac_api_prod,
     _get_dist,
     _is_valid_feedstock_output,
+    is_valid_feedstock_repo_name,
+    is_valid_feedstock_token,
     validate_feedstock_outputs,
     PROD,
     STAGING,
@@ -368,3 +370,64 @@ def test_is_valid_feedstock_output(
         afs_mock.assert_called_once_with(project.replace("-feedstock", ""), "glob")
     else:
         afs_mock.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "numpy-feedstock",
+        "ruamel.yaml-feedstock",
+        "_openmp_mutex-feedstock",
+        "cf-autotick-bot-test-package-feedstock",
+        "staged-recipes",
+        "feedstocks-feedstock",
+        "foo-feedstock-bar-feedstock",
+        "foo-feedstock-feedstock",
+        "feedstock-feedstock",
+        "vouch-feedstock-feedstock",
+    ],
+)
+def test_is_valid_feedstock_repo_name(name):
+    assert is_valid_feedstock_repo_name(name)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        None,
+        3,
+        "",
+        "numpy",
+        "-feedstock",
+        "../numpy-feedstock",
+        "numpy-feedstock/../foo-feedstock",
+        "numpy-feedstock/../foo%2Dfeedstock",
+        "numpy-feedstock?a=-feedstock",
+        "numpy-feedstock#-feedstock",
+        "numpy-feedstock\n",
+        "staged-recipes/../numpy-feedstock",
+    ],
+)
+@mock.patch("conda_forge_webservices.feedstock_outputs.requests")
+@mock.patch(
+    "conda_forge_webservices.feedstock_outputs.get_app_token_for_webservices_only"
+)
+def test_is_valid_feedstock_repo_name_bad(gat_mock, req_mock, name):
+    assert not is_valid_feedstock_repo_name(name)
+    assert not is_valid_feedstock_token("conda-forge", name, "abc")
+    req_mock.get.assert_not_called()
+
+
+def test_validate_feedstock_outputs_bad_repo_name():
+    staging_label = "cf-staging-do-not-use-h" + uuid.uuid4().hex
+    valid, errs = validate_feedstock_outputs(
+        "-feedstock",
+        {
+            "noarch/a-0.1-py_0.conda": "daD",
+            "noarch/b-0.1-py_0.conda": "safdsa",
+        },
+        "md5",
+        staging_label,
+    )
+    assert not any(v for v in valid.values())
+    assert errs[0] == "feedstock name '-feedstock' is not valid"
