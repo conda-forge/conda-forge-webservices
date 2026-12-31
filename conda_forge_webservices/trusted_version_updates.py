@@ -47,6 +47,7 @@ from conda_forge_webservices.trusted_publishing import (
 from conda_forge_webservices.utils import (
     TRUSTED_PUBLISHING_MARKER,
 )
+from conda_forge_webservices.utils import FEEDSTOCK_NAME_RE as FEEDSTOCK
 
 LOGGER = logging.getLogger("conda_forge_webservices.trusted_version_updates")
 
@@ -58,7 +59,6 @@ DOCS = "https://conda-forge.org/docs/maintainer/conda_forge_yml/#trusted-publish
 # and its source.url, and out of a branch named after the version.
 _VERSION_CHARACTERS = re.compile(r"[A-Za-z0-9._+!]{1,64}")
 
-FEEDSTOCK = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}-feedstock")
 
 # what `git check-ref-format --branch` would take, narrowed: slash separated
 # parts that are not empty, do not start with a dot and do not end in .lock.

@@ -167,7 +167,13 @@ def test_versions_we_refuse(version):
 
 
 @pytest.mark.parametrize(
-    "feedstock", ["lbenv-feedstock", "python-feedstock", "r-base_1-feedstock"]
+    "feedstock",
+    [
+        "lbenv-feedstock",
+        "python-feedstock",
+        "r-base_1-feedstock",
+        "_openmp_mutex-feedstock",
+    ],
 )
 def test_feedstock_names_we_accept(feedstock):
     assert tvu.FEEDSTOCK.fullmatch(feedstock)

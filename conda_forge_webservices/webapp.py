@@ -955,7 +955,7 @@ def _run_single_copy_job(
         log_title_and_message_at_level(
             level="warning",
             title=(
-                f"invalid outputs copy request for feedstock '{feedstock_repo_name}'"
+                f"invalid outputs copy request for feedstock '{feedstock_repo_name!r}'"
             ),
             msg=yaml.dump(data, default_flow_style=False, indent=2),
         )
@@ -1013,7 +1013,9 @@ def _run_single_copy_job(
 
         log_title_and_message_at_level(
             level="info",
-            title=(f"copy finished for outputs for feedstock '{feedstock_repo_name}'"),
+            title=(
+                f"copy finished for outputs for feedstock '{feedstock_repo_name!r}'"
+            ),
             msg=yaml.dump(data, default_flow_style=False, indent=2),
         )
 
@@ -1063,7 +1065,7 @@ class OutputsCopyHandler(WriteErrorAsJSONRequestHandler):
 
         log_title_and_message_at_level(
             level="info",
-            title=f"copy started for outputs for feedstock '{feedstock_repo_name}'",
+            title=f"copy started for outputs for feedstock '{feedstock_repo_name!r}'",
         )
 
         io_loop = tornado.ioloop.IOLoop.current()
@@ -1090,7 +1092,7 @@ class OutputsCopyHandler(WriteErrorAsJSONRequestHandler):
                     level="info",
                     title=(
                         "copy still running for outputs "
-                        f"for feedstock '{feedstock_repo_name}'"
+                        f"for feedstock '{feedstock_repo_name!r}'"
                     ),
                     msg="async copy requested so returning w/ HTTP code 202",
                 )
