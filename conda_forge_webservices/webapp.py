@@ -45,6 +45,7 @@ import conda_forge_webservices.trusted_version_updates as trusted_version_update
 from conda_forge_webservices._version import __version__
 from conda_forge_webservices.feedstock_outputs import (
     validate_feedstock_outputs,
+    is_valid_feedstock_repo_name,
     is_valid_feedstock_token,
     comment_on_outputs_copy,
     stage_dist_to_post_staging_and_possibly_copy_to_prod,
@@ -915,7 +916,9 @@ def _run_single_copy_job(
     comment_on_error,
     git_sha,
 ):
-    if feedstock_repo_name is not None and len(feedstock_repo_name) > 0:
+    if feedstock_repo_name is not None and is_valid_feedstock_repo_name(
+        feedstock_repo_name
+    ):
         feedstock_exists = _repo_exists(feedstock_repo_name)
     else:
         feedstock_exists = False
@@ -952,7 +955,7 @@ def _run_single_copy_job(
         log_title_and_message_at_level(
             level="warning",
             title=(
-                f"invalid outputs copy request for feedstock '{feedstock_repo_name}'"
+                f"invalid outputs copy request for feedstock '{feedstock_repo_name!r}'"
             ),
             msg=yaml.dump(data, default_flow_style=False, indent=2),
         )
@@ -1010,7 +1013,9 @@ def _run_single_copy_job(
 
         log_title_and_message_at_level(
             level="info",
-            title=(f"copy finished for outputs for feedstock '{feedstock_repo_name}'"),
+            title=(
+                f"copy finished for outputs for feedstock '{feedstock_repo_name!r}'"
+            ),
             msg=yaml.dump(data, default_flow_style=False, indent=2),
         )
 
@@ -1060,7 +1065,7 @@ class OutputsCopyHandler(WriteErrorAsJSONRequestHandler):
 
         log_title_and_message_at_level(
             level="info",
-            title=f"copy started for outputs for feedstock '{feedstock_repo_name}'",
+            title=f"copy started for outputs for feedstock '{feedstock_repo_name!r}'",
         )
 
         io_loop = tornado.ioloop.IOLoop.current()
@@ -1087,7 +1092,7 @@ class OutputsCopyHandler(WriteErrorAsJSONRequestHandler):
                     level="info",
                     title=(
                         "copy still running for outputs "
-                        f"for feedstock '{feedstock_repo_name}'"
+                        f"for feedstock '{feedstock_repo_name!r}'"
                     ),
                     msg="async copy requested so returning w/ HTTP code 202",
                 )

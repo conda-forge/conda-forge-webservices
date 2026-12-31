@@ -25,10 +25,15 @@ from conda_forge_metadata.feedstock_outputs import (
 )
 from conda_forge_metadata.feedstock_outputs import sharded_path as _get_sharded_path
 
-from .utils import parse_conda_pkg, _test_and_raise_besides_file_not_exists
 from conda_forge_webservices.tokens import (
     get_app_token_for_webservices_only,
     get_gh_client,
+)
+from conda_forge_webservices.utils import (
+    FEEDSTOCK_NAME_RE,
+    OUTPUT_NAME_RE,
+    parse_conda_pkg,
+    _test_and_raise_besides_file_not_exists,
 )
 
 LOGGER = logging.getLogger("conda_forge_webservices.feedstock_outputs")
@@ -39,7 +44,18 @@ PROD = "conda-forge"
 STAGING_LABEL = "cf-staging-do-not-use"
 
 
+def is_valid_feedstock_repo_name(name):
+    """Test if a name sent by a caller can be the name of a repo that may ask for
+    a copy (i.e., a feedstock or staged-recipes)."""
+    return isinstance(name, str) and (
+        name == "staged-recipes" or FEEDSTOCK_NAME_RE.fullmatch(name) is not None
+    )
+
+
 def is_valid_feedstock_token(user, project, feedstock_token, provider=None):
+    if not is_valid_feedstock_repo_name(project):
+        return False
+
     gh_token = get_app_token_for_webservices_only()
     r = requests.get(
         f"https://api.github.com/repos/{user}/"
@@ -438,7 +454,7 @@ def _is_valid_feedstock_output(
     """
     gh_token = get_app_token_for_webservices_only()
 
-    feedstock = feedstock_repo_name.rsplit("-feedstock", 1)[0]
+    feedstock = feedstock_repo_name.removesuffix("-feedstock")
 
     valid = dict.fromkeys(outputs, False)
 
@@ -537,16 +553,17 @@ def validate_feedstock_outputs(
 
     errors = []
 
+    if not is_valid_feedstock_repo_name(feedstock_repo_name):
+        errors.append(f"feedstock name '{feedstock_repo_name}' is not valid")
+        return valid, errors
+
     # first ensure that the outputs are correctly formatted
     # do not pass any incorrectly formatted outputs to the
     # rest of the functions
     correctly_formatted = {}
     for o in outputs:
-        try:
-            parse_conda_pkg(o)
-            correctly_formatted[o] = True
-        except RuntimeError:
-            correctly_formatted[o] = False
+        correctly_formatted[o] = OUTPUT_NAME_RE.fullmatch(o) is not None
+        if not correctly_formatted[o]:
             errors.append(
                 f"output '{o}' is not correctly formatted (it must be the fully "
                 "qualified name w/ extension, `noarch/blah-fa31b0-2020.04.13.15"

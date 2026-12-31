@@ -99,6 +99,22 @@ def test_feedstock_outputs_copy_bad_token():
 
 
 @pytest.mark.skipif(headers is None, reason="No feedstock token for testing!")
+def test_feedstock_outputs_copy_bad_feedstock_repo_name():
+    # this resolves to staged-recipes, so the token in the headers is valid for it
+    r = requests.post(
+        "http://127.0.0.1:5000/feedstock-outputs/copy",
+        headers=headers,
+        json={
+            "feedstock": "numpy-feedstock/../staged-recipes",
+            "outputs": {},
+            "channel": "main",
+        },
+    )
+
+    assert r.status_code == 400, r.status_code
+
+
+@pytest.mark.skipif(headers is None, reason="No feedstock token for testing!")
 @pytest.mark.skipif(GH is None, reason="No GitHub token for testing!")
 def test_feedstock_outputs_copy_missing_token():
     repo = GH.get_repo("conda-forge/cf-autotick-bot-test-package-feedstock")
